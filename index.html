@@ -1024,6 +1024,10 @@
           <label class="field-label" for="cfgSenderWa">Tu WhatsApp Business</label>
           <input id="cfgSenderWa" class="text-input" type="tel" placeholder="+52 56 5434 3836" />
         </div>
+        <div>
+          <label class="field-label" for="cfgSenderEmail">Tu correo de envío (Altitud Visual)</label>
+          <input id="cfgSenderEmail" class="text-input" type="email" placeholder="altitudvisual.mx@gmail.com" />
+        </div>
         <div style="display:flex;justify-content:flex-end;">
           <button class="btn btn-brand btn-sm" onclick="saveSettingsConfig()">Guardar configuración</button>
         </div>
@@ -1076,6 +1080,7 @@ const K_PROSPECTS_CACHE = "av_prospects_cache_v1";
 const K_STATE_CACHE = "av_state_cache_v1";
 const K_DIRTY = "av_state_dirty_v1";
 const DEFAULT_SENDER_WA = "+52 56 5434 3836";
+const DEFAULT_SENDER_EMAIL = "altitudvisual.mx@gmail.com";
 const DEFAULT_DEMO_RES = "https://youtube.com/shorts/8fYmlsH4BnA";
 const DEFAULT_DEMO_IND = "https://youtu.be/7IB1V4Nro4M";
 const DEMO_PLACEHOLDER = "[PEGA AQUI TU LINK DE YOUTUBE EN AJUSTES]";
@@ -1086,7 +1091,7 @@ let appState = {
   updatedAt: "",
   records: {},
   customProspects: [],
-  settings: { demoUrl: DEFAULT_DEMO_RES, demoIndustrialUrl: DEFAULT_DEMO_IND, senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" }
+  settings: { demoUrl: DEFAULT_DEMO_RES, demoIndustrialUrl: DEFAULT_DEMO_IND, senderWhatsapp: DEFAULT_SENDER_WA, senderEmail: DEFAULT_SENDER_EMAIL, updatedAt: "" }
 };
 let remoteStateSha = null;
 let currentTab = "pendientes";
@@ -1162,6 +1167,7 @@ function defaultSettings() {
     demoUrl: DEFAULT_DEMO_RES,
     demoIndustrialUrl: DEFAULT_DEMO_IND,
     senderWhatsapp: DEFAULT_SENDER_WA,
+    senderEmail: DEFAULT_SENDER_EMAIL,
     updatedAt: ""
   };
 }
@@ -1172,6 +1178,7 @@ function getSettings() {
     demoUrl: (s.demoUrl || DEFAULT_DEMO_RES).trim() || DEFAULT_DEMO_RES,
     demoIndustrialUrl: (s.demoIndustrialUrl || DEFAULT_DEMO_IND).trim() || DEFAULT_DEMO_IND,
     senderWhatsapp: (s.senderWhatsapp || DEFAULT_SENDER_WA).trim() || DEFAULT_SENDER_WA,
+    senderEmail: (s.senderEmail || DEFAULT_SENDER_EMAIL).trim() || DEFAULT_SENDER_EMAIL,
     updatedAt: s.updatedAt || ""
   };
 }
@@ -1281,13 +1288,15 @@ function mergeStates(remote, local) {
         ...rs, ...ls,
         demoUrl: ls.demoUrl || rs.demoUrl || DEFAULT_DEMO_RES,
         demoIndustrialUrl: ls.demoIndustrialUrl || rs.demoIndustrialUrl || DEFAULT_DEMO_IND,
-        senderWhatsapp: ls.senderWhatsapp || rs.senderWhatsapp || DEFAULT_SENDER_WA
+        senderWhatsapp: ls.senderWhatsapp || rs.senderWhatsapp || DEFAULT_SENDER_WA,
+        senderEmail: ls.senderEmail || rs.senderEmail || DEFAULT_SENDER_EMAIL
       }
     : {
         ...ls, ...rs,
         demoUrl: rs.demoUrl || ls.demoUrl || DEFAULT_DEMO_RES,
         demoIndustrialUrl: rs.demoIndustrialUrl || ls.demoIndustrialUrl || DEFAULT_DEMO_IND,
-        senderWhatsapp: rs.senderWhatsapp || ls.senderWhatsapp || DEFAULT_SENDER_WA
+        senderWhatsapp: rs.senderWhatsapp || ls.senderWhatsapp || DEFAULT_SENDER_WA,
+        senderEmail: rs.senderEmail || ls.senderEmail || DEFAULT_SENDER_EMAIL
       };
 
   const latestTs = [r.updatedAt || "", l.updatedAt || ""].sort().pop() || new Date().toISOString();
@@ -1702,9 +1711,18 @@ function sendEmail(id) {
     openSettingsModal("cfgDemoUrl");
     return;
   }
+  const cfg = getSettings();
+  const senderEmail = cfg.senderEmail || DEFAULT_SENDER_EMAIL;
   pendingConfirm = { id: p.id, channel: "Correo", nombre: p.nombre, hasEmail: true };
   renderConfirmBanner();
-  window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  if (!isMobile && senderEmail) {
+    const gmailUrl = `https://mail.google.com/mail/?authuser=${encodeURIComponent(senderEmail)}&view=cm&fs=1&to=${encodeURIComponent(p.email)}&su=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+    window.open(gmailUrl, "_blank", "noopener");
+  } else {
+    toast(`Revisa que "De:" sea ${senderEmail}`);
+    window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+  }
 }
 
 function rotateWaVariant(id) {
@@ -2103,9 +2121,11 @@ function openSettingsModal(focusId) {
   const demoInput = document.getElementById("cfgDemoUrl");
   const demoIndInput = document.getElementById("cfgDemoIndUrl");
   const waInput = document.getElementById("cfgSenderWa");
+  const emailInput = document.getElementById("cfgSenderEmail");
   if (demoInput) demoInput.value = cfg.demoUrl || DEFAULT_DEMO_RES;
   if (demoIndInput) demoIndInput.value = cfg.demoIndustrialUrl || DEFAULT_DEMO_IND;
   if (waInput) waInput.value = cfg.senderWhatsapp || DEFAULT_SENDER_WA;
+  if (emailInput) emailInput.value = cfg.senderEmail || DEFAULT_SENDER_EMAIL;
 
   const box = document.getElementById("bulkList");
   const all = getProspects();
@@ -2136,10 +2156,12 @@ function saveSettingsConfig() {
     return;
   }
   const wa = (document.getElementById("cfgSenderWa").value || "").trim() || DEFAULT_SENDER_WA;
+  const senderEmail = (document.getElementById("cfgSenderEmail")?.value || "").trim() || DEFAULT_SENDER_EMAIL;
   appState.settings = {
     demoUrl: rawUrl,
     demoIndustrialUrl: rawIndUrl,
     senderWhatsapp: wa,
+    senderEmail,
     updatedAt: new Date().toISOString()
   };
   schedulePush();
