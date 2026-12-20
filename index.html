@@ -436,6 +436,29 @@
     color: var(--ink);
     box-shadow: 0 1px 2px rgba(19, 32, 48, 0.08);
   }
+  .email-mode-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .mode-pill {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-soft);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .mode-pill:hover { background: var(--surface-tint); color: var(--ink); }
+  .mode-pill.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
 
   .subject-row {
     margin-bottom: 10px;
@@ -990,8 +1013,12 @@
       </p>
       <div class="form-grid">
         <div>
-          <label class="field-label" for="cfgDemoUrl">Link de YouTube del demo (No listado)</label>
-          <input id="cfgDemoUrl" class="text-input" type="url" placeholder="https://youtu.be/..." />
+          <label class="field-label" for="cfgDemoUrl">Link YouTube · Demo Residencial (Casas/Depas)</label>
+          <input id="cfgDemoUrl" class="text-input" type="url" placeholder="https://youtube.com/shorts/..." />
+        </div>
+        <div>
+          <label class="field-label" for="cfgDemoIndUrl">Link YouTube · Demo Industrial (Naves/Parques)</label>
+          <input id="cfgDemoIndUrl" class="text-input" type="url" placeholder="https://youtu.be/..." />
         </div>
         <div>
           <label class="field-label" for="cfgSenderWa">Tu WhatsApp Business</label>
@@ -1048,6 +1075,8 @@ const K_PROSPECTS_CACHE = "av_prospects_cache_v1";
 const K_STATE_CACHE = "av_state_cache_v1";
 const K_DIRTY = "av_state_dirty_v1";
 const DEFAULT_SENDER_WA = "+52 56 5434 3836";
+const DEFAULT_DEMO_RES = "https://youtube.com/shorts/8fYmlsH4BnA";
+const DEFAULT_DEMO_IND = "https://youtu.be/7IB1V4Nro4M";
 const DEMO_PLACEHOLDER = "[PEGA AQUI TU LINK DE YOUTUBE EN AJUSTES]";
 
 let baseProspects = [];
@@ -1056,7 +1085,7 @@ let appState = {
   updatedAt: "",
   records: {},
   customProspects: [],
-  settings: { demoUrl: "", senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" }
+  settings: { demoUrl: DEFAULT_DEMO_RES, demoIndustrialUrl: DEFAULT_DEMO_IND, senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" }
 };
 let remoteStateSha = null;
 let currentTab = "pendientes";
@@ -1128,13 +1157,19 @@ function setSyncUI(status, text) {
 
 /* --- Caché local --- */
 function defaultSettings() {
-  return { demoUrl: "", senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" };
+  return {
+    demoUrl: DEFAULT_DEMO_RES,
+    demoIndustrialUrl: DEFAULT_DEMO_IND,
+    senderWhatsapp: DEFAULT_SENDER_WA,
+    updatedAt: ""
+  };
 }
 
 function getSettings() {
   const s = appState.settings || {};
   return {
-    demoUrl: (s.demoUrl || "").trim(),
+    demoUrl: (s.demoUrl || DEFAULT_DEMO_RES).trim() || DEFAULT_DEMO_RES,
+    demoIndustrialUrl: (s.demoIndustrialUrl || DEFAULT_DEMO_IND).trim() || DEFAULT_DEMO_IND,
     senderWhatsapp: (s.senderWhatsapp || DEFAULT_SENDER_WA).trim() || DEFAULT_SENDER_WA,
     updatedAt: s.updatedAt || ""
   };
@@ -1241,8 +1276,18 @@ function mergeStates(remote, local) {
   const rs = { ...defaultSettings(), ...(r.settings || {}) };
   const ls = { ...defaultSettings(), ...(l.settings || {}) };
   const mergedSettings = (ls.updatedAt || "") >= (rs.updatedAt || "")
-    ? { ...rs, ...ls, demoUrl: ls.demoUrl || rs.demoUrl, senderWhatsapp: ls.senderWhatsapp || rs.senderWhatsapp }
-    : { ...ls, ...rs, demoUrl: rs.demoUrl || ls.demoUrl, senderWhatsapp: rs.senderWhatsapp || ls.senderWhatsapp };
+    ? {
+        ...rs, ...ls,
+        demoUrl: ls.demoUrl || rs.demoUrl || DEFAULT_DEMO_RES,
+        demoIndustrialUrl: ls.demoIndustrialUrl || rs.demoIndustrialUrl || DEFAULT_DEMO_IND,
+        senderWhatsapp: ls.senderWhatsapp || rs.senderWhatsapp || DEFAULT_SENDER_WA
+      }
+    : {
+        ...ls, ...rs,
+        demoUrl: rs.demoUrl || ls.demoUrl || DEFAULT_DEMO_RES,
+        demoIndustrialUrl: rs.demoIndustrialUrl || ls.demoIndustrialUrl || DEFAULT_DEMO_IND,
+        senderWhatsapp: rs.senderWhatsapp || ls.senderWhatsapp || DEFAULT_SENDER_WA
+      };
 
   const latestTs = [r.updatedAt || "", l.updatedAt || ""].sort().pop() || new Date().toISOString();
   return {
@@ -1399,6 +1444,7 @@ function getRecord(id) {
     contactedAt: "",
     variante: null,
     emailVariante: null,
+    emailMode: "residencial",
     customMsg: "",
     customEmailSubject: "",
     customEmailBody: "",
@@ -1433,23 +1479,49 @@ function buildWaTemplate(p, varianteIdx) {
   return templates[(varianteIdx || 0) % templates.length];
 }
 
-function buildEmailTemplate(p, varianteIdx) {
+function buildEmailTemplate(p, varianteIdx, mode) {
   const c = p.contacto || `equipo de ${p.nombre}`;
   const zona = p.zona || "Tijuana";
   const cfg = getSettings();
-  const demoLine = cfg.demoUrl || DEMO_PLACEHOLDER;
+  const demoRes = cfg.demoUrl || DEFAULT_DEMO_RES;
+  const demoInd = cfg.demoIndustrialUrl || DEFAULT_DEMO_IND;
   const wa = cfg.senderWhatsapp || DEFAULT_SENDER_WA;
-  const templates = [
-    {
-      subject: `Demo de video para propiedades en ${zona}`,
-      body: `Buenos dias ${c},\n\nEstoy armando videos cortos para propiedades en Tijuana usando solo las fotos que ya tienen (sobrevuelo aereo de la ubicacion + virtual staging, en espanol o ingles, sin necesidad de ir al lugar).\n\nLes dejo un ejemplo de 40 segundos para que vean como queda:\n${demoLine}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna propiedad donde les sirva probarlo, respondanme por aqui o mandenme mensaje por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
-    },
-    {
-      subject: `Video de prueba gratis para una propiedad de ${p.nombre}`,
-      body: `Hola ${c}, buenos dias.\n\nLes comparto un ejemplo corto de un formato de video que estoy haciendo para inmobiliarias en ${zona}: toma aerea de la ubicacion y espacios amueblados virtualmente a partir de las mismas fotos que ya publican (en espanol o ingles).\n\nAqui pueden ver el demo de 40 segundos:\n${demoLine}\n\nSi quieren probarlo con alguna casa o depa que tengan ahorita en venta o renta, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
-    }
-  ];
-  return templates[(varianteIdx || 0) % templates.length];
+
+  const byMode = {
+    residencial: [
+      {
+        subject: `Demo de video para propiedades en ${zona}`,
+        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para casas y departamentos en Tijuana usando solo las fotos que ya tienen (sobrevuelo aereo de la ubicacion + virtual staging, en espanol o ingles, sin necesidad de ir al lugar).\n\nLes dejo un ejemplo de 40 segundos para que vean como queda:\n${demoRes}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna propiedad donde les sirva probarlo, respondanme por aqui o mandenme mensaje por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      },
+      {
+        subject: `Video de prueba gratis para una propiedad de ${p.nombre}`,
+        body: `Hola ${c}, buenos dias.\n\nLes comparto un ejemplo corto de un formato de video que estoy haciendo para inmobiliarias en ${zona}: toma aerea de la ubicacion y espacios amueblados virtualmente a partir de las mismas fotos que ya publican (en espanol o ingles).\n\nAqui pueden ver el demo de 40 segundos:\n${demoRes}\n\nSi quieren probarlo con alguna casa o depa que tengan ahorita en venta o renta, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      }
+    ],
+    industrial: [
+      {
+        subject: `Demo de video aereo 3D para naves y parques industriales en Tijuana`,
+        body: `Buenos dias ${c},\n\nEstoy produciendo videos cortos de presentacion para naves, terrenos y parques industriales en Tijuana (sobrevuelo aereo 3D con ubicacion y accesos clave + visualizacion del espacio ya operando, en espanol o ingles, sin necesidad de visitar la propiedad).\n\nLes dejo un demo de 45 segundos que arme sobre una nave en Otay:\n${demoInd}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna nave o propiedad industrial donde les sirva presentarla mejor a clientes en Mexico o EE.UU., respondanme por aqui o por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      },
+      {
+        subject: `Video de prueba gratis para una propiedad industrial de ${p.nombre}`,
+        body: `Hola ${c}, buenos dias.\n\nLes comparto un formato de video que estoy armando para brokers y comercializadores industriales en Tijuana: mapa aereo 3D con puntos de referencia (garitas, corredores, accesos), ficha tecnica en pantalla y visualizacion de interiores vacios ya equipados, todo a partir de las fotos y datos que ya tienen (en espanol o ingles).\n\nAqui pueden ver el demo:\n${demoInd}\n\nSi quieren probarlo con alguna nave o terreno que tengan disponible ahorita, les armo el primero gratis y sin compromiso. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      }
+    ],
+    ambos: [
+      {
+        subject: `Demos de video para propiedades residenciales e industriales · ${p.nombre}`,
+        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para propiedades en Tijuana usando solo las fotos y datos que ya tienen (sobrevuelo aereo 3D de ubicacion + virtual staging, en espanol o ingles, sin necesidad de visitar el lugar).\n\nComo se que manejan tanto residencial como industrial/comercial, les dejo una muestra de cada formato (40 a 45 segundos):\n\nDemo residencial (casas y depas):\n${demoRes}\n\nDemo industrial (naves y parques):\n${demoInd}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna casa, depa o nave donde les sirva probarlo, respondanme por aqui o por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      },
+      {
+        subject: `Video de prueba gratis (residencial o industrial) para ${p.nombre}`,
+        body: `Hola ${c}, buenos dias.\n\nLes comparto dos ejemplos cortos de un formato de video que estoy haciendo para inmobiliarias en Tijuana (toma aerea de ubicacion + espacios visualizados virtualmente a partir de sus mismas fotos, en espanol o ingles):\n\nEjemplo residencial:\n${demoRes}\n\nEjemplo industrial:\n${demoInd}\n\nSi quieren probarlo con alguna propiedad real que traigan ahorita, ya sea casa, departamento o nave industrial, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+      }
+    ]
+  };
+
+  const list = byMode[mode] || byMode.residencial;
+  return list[(varianteIdx || 0) % list.length];
 }
 
 function getWaMessage(p) {
@@ -1459,11 +1531,25 @@ function getWaMessage(p) {
   return buildWaTemplate(p, idx);
 }
 
+function getEmailMode(p) {
+  const rec = getRecord(p.id);
+  return rec.emailMode || "residencial";
+}
+
+function setEmailMode(id, mode) {
+  updateRecord(id, { emailMode: mode, customEmailSubject: "", customEmailBody: "" });
+  renderDetail();
+  const labels = { residencial: "Casa / Residencial", industrial: "Industrial", ambos: "Ambos" };
+  toast(`Correo: ${labels[mode] || mode}`);
+}
+
 function getEmailContent(p) {
   const rec = getRecord(p.id);
+  const mode = getEmailMode(p);
   const idx = rec.emailVariante !== null && rec.emailVariante !== undefined ? rec.emailVariante : ((p.variante || 0) % 2);
-  const base = buildEmailTemplate(p, idx);
+  const base = buildEmailTemplate(p, idx, mode);
   return {
+    mode,
     subject: rec.customEmailSubject || base.subject,
     body: rec.customEmailBody || base.body
   };
@@ -1850,19 +1936,18 @@ function renderDetail() {
           ${p.email ? `<button class="btn btn-brand" onclick="setDetailChannel('email')">Ver plantilla de correo</button>` : ``}
         </div>
       ` : `
-        ${!cfg.demoUrl ? `
-          <div class="warn-strip">
-            <span>Falta pegar tu link de <strong>YouTube No Listado</strong> para que salga en los correos.</span>
-            <button class="btn btn-brand btn-sm" onclick="openSettingsModal('cfgDemoUrl')">Poner link</button>
-          </div>
-        ` : ``}
+        <div class="email-mode-row">
+          <button class="mode-pill ${mail.mode === "residencial" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setEmailMode(this.dataset.pid, 'residencial')">Casa / Residencial</button>
+          <button class="mode-pill ${mail.mode === "industrial" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setEmailMode(this.dataset.pid, 'industrial')">Industrial</button>
+          <button class="mode-pill ${mail.mode === "ambos" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setEmailMode(this.dataset.pid, 'ambos')">Ambos</button>
+        </div>
         <div class="subject-row">
           <label class="subject-label" for="emailSubjectBox">Asunto</label>
           <input class="text-input" id="emailSubjectBox" data-pid="${esc(p.id)}" value="${esc(mail.subject)}" oninput="onEmailSubjectEdit(this.dataset.pid, this.value)" />
         </div>
-        <textarea class="msg-editor" style="min-height:210px;" id="emailBodyBox" data-pid="${esc(p.id)}" oninput="onEmailBodyEdit(this.dataset.pid, this.value)">${esc(mail.body)}</textarea>
+        <textarea class="msg-editor" style="min-height:225px;" id="emailBodyBox" data-pid="${esc(p.id)}" oninput="onEmailBodyEdit(this.dataset.pid, this.value)">${esc(mail.body)}</textarea>
         <div class="primary-actions">
-          ${p.email ? `<button class="btn btn-brand" style="padding:13px 20px;font-size:15.5px;min-height:46px;" data-pid="${esc(p.id)}" onclick="sendEmail(this.dataset.pid)">Enviar por correo</button>` : ``}
+          ${p.email ? `<button class="btn btn-brand" style="padding:13px 20px;font-size:15.5px;min-height:46px;" data-pid="${esc(p.id)}" onclick="sendEmail(this.dataset.pid)">Enviar correo (${mail.mode === "residencial" ? "Casa" : (mail.mode === "industrial" ? "Industrial" : "Ambos")})</button>` : ``}
           <button class="btn btn-soft" onclick="copyText(document.getElementById('emailSubjectBox').value + '\n\n' + document.getElementById('emailBodyBox').value, 'Asunto y correo copiados')">Copiar todo</button>
         </div>
       `}
@@ -1938,8 +2023,10 @@ function saveNewContact() {
 function openSettingsModal(focusId) {
   const cfg = getSettings();
   const demoInput = document.getElementById("cfgDemoUrl");
+  const demoIndInput = document.getElementById("cfgDemoIndUrl");
   const waInput = document.getElementById("cfgSenderWa");
-  if (demoInput) demoInput.value = cfg.demoUrl || "";
+  if (demoInput) demoInput.value = cfg.demoUrl || DEFAULT_DEMO_RES;
+  if (demoIndInput) demoIndInput.value = cfg.demoIndustrialUrl || DEFAULT_DEMO_IND;
   if (waInput) waInput.value = cfg.senderWhatsapp || DEFAULT_SENDER_WA;
 
   const box = document.getElementById("bulkList");
@@ -1964,14 +2051,16 @@ function openSettingsModal(focusId) {
 }
 
 function saveSettingsConfig() {
-  const rawUrl = (document.getElementById("cfgDemoUrl").value || "").trim();
-  if (rawUrl && !safeUrl(rawUrl)) {
-    toast("El link del demo debe empezar con https://");
+  const rawUrl = (document.getElementById("cfgDemoUrl").value || "").trim() || DEFAULT_DEMO_RES;
+  const rawIndUrl = (document.getElementById("cfgDemoIndUrl").value || "").trim() || DEFAULT_DEMO_IND;
+  if (!safeUrl(rawUrl) || !safeUrl(rawIndUrl)) {
+    toast("Los links de demo deben empezar con https://");
     return;
   }
   const wa = (document.getElementById("cfgSenderWa").value || "").trim() || DEFAULT_SENDER_WA;
   appState.settings = {
     demoUrl: rawUrl,
+    demoIndustrialUrl: rawIndUrl,
     senderWhatsapp: wa,
     updatedAt: new Date().toISOString()
   };
