@@ -1051,6 +1051,7 @@
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
 
     <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button class="btn btn-soft btn-sm" onclick="exportAllVcf()">Guardar todos los contactos (.vcf)</button>
       <button class="btn btn-soft btn-sm" onclick="exportCSV()">Exportar CSV</button>
       <label class="btn btn-soft btn-sm" style="cursor:pointer;">
         Importar CSV anterior
@@ -1443,6 +1444,7 @@ function getRecord(id) {
     channel: "",
     contactedAt: "",
     variante: null,
+    waMode: "residencial",
     emailVariante: null,
     emailMode: "residencial",
     customMsg: "",
@@ -1467,16 +1469,39 @@ function getTodayCount() {
   return Object.values(appState.records || {}).filter(r => r && r.contacted && r.contactedDate === today).length;
 }
 
-function buildWaTemplate(p, varianteIdx) {
+function buildWaTemplate(p, varianteIdx, mode) {
   const c = p.contacto || `equipo de ${p.nombre}`;
   const zona = p.zona || "Tijuana";
-  const templates = [
-    `Buenos dias ${c}, les comparto un demo rapido de un formato de video que estoy armando para propiedades en Tijuana (sobrevuelo aereo de la ubicacion + virtual staging con las fotos que ya tienen, tambien en ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato y armar portafolio. Si traen alguna propiedad donde les sirva, me avisan y lo armamos. Saludos`,
-    `Hola ${c}, buenos dias. Estoy probando este formato de video corto para casas y depas en ${zona} (toma aerea + espacios amueblados virtualmente, sin tener que ir al lugar). Si les late, les puedo hacer uno gratis con alguna propiedad que traigan ahorita, sin compromiso, a mi me sirve para seguir armando portafolio. Como ven?`,
-    `Buenos dias ${c}, les paso una muestra de videos cortos para redes y WhatsApp que estoy haciendo para inmobiliarias en Tijuana (ubicacion aerea + virtual staging usando sus mismas fotos, en espanol o ingles). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso. Saludos`,
-    `Hola ${c}, ando armando videos cortos con vista aerea y virtual staging para propiedades en Tijuana sin necesidad de visitar el lugar. Les dejo este ejemplo rapido; si tienen alguna casa o depa donde les sirva probarlo, les hago el primero gratis sin compromiso para seguir afinando el formato. Saludos`
-  ];
-  return templates[(varianteIdx || 0) % templates.length];
+  const byMode = {
+    residencial: [
+      `Buenos dias ${c}, les comparto un demo rapido de un formato de video que estoy armando para casas y depas en Tijuana (sobrevuelo aereo de la ubicacion + virtual staging con las fotos que ya tienen, tambien en ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato y armar portafolio. Si traen alguna propiedad donde les sirva, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para casas y depas en ${zona} (toma aerea + espacios amueblados virtualmente, sin tener que ir al lugar). Si les late, les puedo hacer uno gratis con alguna propiedad que traigan ahorita, sin compromiso, a mi me sirve para seguir armando portafolio. Como ven?`,
+      `Buenos dias ${c}, les paso una muestra de videos cortos para redes y WhatsApp que estoy haciendo para inmobiliarias en Tijuana (ubicacion aerea + virtual staging usando sus mismas fotos, en espanol o ingles). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso. Saludos`,
+      `Hola ${c}, ando armando videos cortos con vista aerea y virtual staging para propiedades en Tijuana sin necesidad de visitar el lugar. Les dejo este ejemplo rapido; si tienen alguna casa o depa donde les sirva probarlo, les hago el primero gratis sin compromiso para seguir afinando el formato. Saludos`
+    ],
+    industrial: [
+      `Buenos dias ${c}, les comparto este demo de video aereo 3D que arme para naves y parques industriales en Tijuana (ubicacion con garitas/accesos, ficha tecnica en pantalla y visualizacion de la nave ya operando, en espanol o ingles, sin necesidad de ir al lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio. Si traen alguna nave o terreno donde les sirva, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para propiedades industriales en Tijuana (sobrevuelo 3D + visualizacion de interiores vacios ya equipados a partir de las fotos y datos que ya tienen, en espanol o ingles). Si quieren probarlo con alguna nave o parque que traigan disponible, les hago el primero gratis sin compromiso. Como ven?`
+    ],
+    ambos: [
+      `Buenos dias ${c}, les comparto dos demos cortos de un formato de video que estoy armando para inmobiliarias en Tijuana, uno residencial y uno industrial (sobrevuelo aereo 3D + virtual staging con las fotos que ya tienen, en espanol o ingles, sin visitar el lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio; si traen alguna casa, depa o nave donde les sirva probarlo, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Como veo que manejan tanto residencial como industrial/comercial, les paso estos dos ejemplos rapidos (toma aerea de ubicacion + espacios visualizados virtualmente a partir de sus mismas fotos, en espanol o ingles). Si quieren probarlo con alguna propiedad real que traigan ahorita, les hago el primero gratis y sin compromiso. Como ven?`
+    ]
+  };
+  const list = byMode[mode] || byMode.residencial;
+  return list[(varianteIdx || 0) % list.length];
+}
+
+function getWaMode(p) {
+  const rec = getRecord(p.id);
+  return rec.waMode || "residencial";
+}
+
+function setWaMode(id, mode) {
+  updateRecord(id, { waMode: mode, variante: 0, customMsg: "" });
+  renderDetail();
+  const labels = { residencial: "Casa / Residencial", industrial: "Industrial", ambos: "Ambos" };
+  toast(`WhatsApp: ${labels[mode] || mode}`);
 }
 
 function buildEmailTemplate(p, varianteIdx, mode) {
@@ -1527,8 +1552,9 @@ function buildEmailTemplate(p, varianteIdx, mode) {
 function getWaMessage(p) {
   const rec = getRecord(p.id);
   if (rec.customMsg) return rec.customMsg;
+  const mode = getWaMode(p);
   const idx = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
-  return buildWaTemplate(p, idx);
+  return buildWaTemplate(p, idx, mode);
 }
 
 function getEmailMode(p) {
@@ -1684,11 +1710,56 @@ function sendEmail(id) {
 function rotateWaVariant(id) {
   const p = getProspects().find(x => x.id === id);
   const rec = getRecord(id);
+  const mode = getWaMode(p);
+  const total = mode === "residencial" ? 4 : 2;
   const current = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
-  const next = (current + 1) % 4;
+  const next = (current + 1) % total;
   updateRecord(id, { variante: next, customMsg: "" });
   renderDetail();
-  toast(`WhatsApp · versión ${next + 1} de 4`);
+  toast(`WhatsApp · versión ${next + 1} de ${total}`);
+}
+
+function buildVCardEntry(p) {
+  const clean = s => String(s || "").replace(/\r?\n/g, " ").replace(/[;,]/g, " ").trim();
+  const fn = clean(`AV - ${p.nombre}`);
+  const lines = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN:${fn}`,
+    `N:${clean(p.nombre)};AV;;;`,
+    `ORG:${clean(p.nombre)}`,
+    `CATEGORIES:Altitud Visual`
+  ];
+  if (p.whatsapp) lines.push(`TEL;TYPE=CELL:+${String(p.whatsapp).replace(/\D/g, "")}`);
+  if (p.email) lines.push(`EMAIL;TYPE=WORK:${clean(p.email)}`);
+  if (p.web) lines.push(`URL:${String(p.web).trim()}`);
+  lines.push(`NOTE:Prospecto Altitud Visual · ${clean(p.zona || "Tijuana")} (${clean(p.id)})`);
+  lines.push("END:VCARD");
+  return lines.join("\r\n");
+}
+
+function downloadVcf(content, filename, msg) {
+  const blob = new Blob([content], { type: "text/vcard;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(msg);
+}
+
+function saveContactVcf(id) {
+  const p = getProspects().find(x => x.id === id);
+  if (!p) return;
+  const slug = String(p.nombre || p.id).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  downloadVcf(buildVCardEntry(p) + "\r\n", `AV_${slug}.vcf`, "Contacto .vcf descargado (ábrelo para guardar)");
+}
+
+function exportAllVcf() {
+  const all = getProspects().filter(p => p.whatsapp || p.email);
+  if (!all.length) { toast("Sin contactos"); return; }
+  const vcf = all.map(buildVCardEntry).join("\r\n") + "\r\n";
+  downloadVcf(vcf, `altitud_visual_contactos_${todayISO()}.vcf`, `${all.length} contactos descargados (.vcf)`);
 }
 
 function rotateEmailVariant(id) {
@@ -1849,6 +1920,7 @@ function renderDetail() {
   selectedId = p.id;
   const rec = getRecord(p.id);
   const waMsg = getWaMessage(p);
+  const waMode = getWaMode(p);
   const mail = getEmailContent(p);
   const cfg = getSettings();
   const activeCh = resolveDetailChannel(p, rec);
@@ -1926,11 +1998,17 @@ function renderDetail() {
       </div>
 
       ${activeCh === "wa" ? `
+        <div class="email-mode-row">
+          <button class="mode-pill ${waMode === "residencial" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setWaMode(this.dataset.pid, 'residencial')">Casa / Residencial</button>
+          <button class="mode-pill ${waMode === "industrial" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setWaMode(this.dataset.pid, 'industrial')">Industrial</button>
+          <button class="mode-pill ${waMode === "ambos" ? "active" : ""}" data-pid="${esc(p.id)}" onclick="setWaMode(this.dataset.pid, 'ambos')">Ambos</button>
+        </div>
         <textarea class="msg-editor" id="msgBox" data-pid="${esc(p.id)}" oninput="onMsgEdit(this.dataset.pid, this.value)">${esc(waMsg)}</textarea>
         <div class="primary-actions">
           ${p.whatsapp ? `
-            <button class="btn btn-wa" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, true)">Enviar por WhatsApp</button>
+            <button class="btn btn-wa" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, true)">Enviar WhatsApp (${waMode === "residencial" ? "Casa" : (waMode === "industrial" ? "Industrial" : "Ambos")})</button>
             <button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, false)">Chat vacío (para video)</button>
+            <button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="saveContactVcf(this.dataset.pid)">Guardar contacto</button>
             ${!rec.noWhatsapp ? `<button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="setNoWhatsapp(this.dataset.pid, true)">No tiene WA</button>` : ``}
           ` : ``}
           ${p.email ? `<button class="btn btn-brand" onclick="setDetailChannel('email')">Ver plantilla de correo</button>` : ``}
