@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#1b4d5c" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Altitud Visual" />
+<title>Altitud Visual — Mesa de prospección</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f5f7fa;
+    --surface: #ffffff;
+    --surface-tint: #eef2f6;
+    --ink: #132030;
+    --ink-soft: #526277;
+    --line: #dce3ec;
+    --brand: #1b4d5c;
+    --brand-hover: #143b47;
+    --brand-soft: #e6f0f3;
+    --wa: #15803d;
+    --wa-hover: #166534;
+    --done: #0f766e;
+    --done-bg: #e6f6f3;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --danger: #b91c1c;
+    --danger-bg: #fee2e2;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  h1, h2, h3, button, select {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  /* Pantalla de conexión (cuando no hay token guardado) */
+  .auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 24px;
+    box-shadow: 0 10px 30px rgba(19, 32, 48, 0.08);
+  }
+  .auth-logo {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    border: 1px solid var(--line);
+  }
+  .auth-card h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+  }
+  .auth-card p {
+    margin: 0 0 18px;
+    font-size: 14.5px;
+    color: var(--ink-soft);
+  }
+  .field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .text-input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--paper);
+    font-family: inherit;
+  }
+  .text-input:focus {
+    outline: 2px solid var(--brand);
+    outline-offset: -1px;
+    background: var(--surface);
+  }
+  .auth-help {
+    margin-top: 14px;
+    padding: 12px;
+    background: var(--surface-tint);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .auth-help a {
+    color: var(--brand);
+    font-weight: 600;
+  }
+  .auth-err {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: none;
+  }
+
+  /* Barra superior */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 25;
+  }
+  .topbar-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand-block {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .brand-sub {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .sync-pill:hover { background: var(--surface-tint); }
+  .sync-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+  }
+  .sync-pill.ok .sync-dot { background: #16a34a; }
+  .sync-pill.syncing .sync-dot { background: #2563eb; animation: pulse 1s infinite; }
+  .sync-pill.dirty .sync-dot { background: #d97706; }
+  .sync-pill.error .sync-dot { background: #dc2626; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .daily-meter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-tint);
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .daily-meter.limit {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .meter-track {
+    width: 56px;
+    height: 6px;
+    background: #d5dde7;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    background: var(--brand);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .daily-meter.limit .meter-fill { background: var(--warn); }
+
+  /* Layout maestro-detalle */
+  .workspace {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 18px 16px 32px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  /* Panel izquierdo: cola */
+  .queue-panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 96px);
+    position: sticky;
+    top: 76px;
+  }
+  .queue-head {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .search-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 14.5px;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  .search-input:focus {
+    outline: 2px solid var(--brand);
+    outline-offset: -1px;
+    background: var(--surface);
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--surface-tint);
+    padding: 3px;
+    border-radius: 8px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(19, 32, 48, 0.08);
+  }
+  .queue-list {
+    overflow-y: auto;
+    flex: 1;
+  }
+  .q-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 14px;
+    border-bottom: 1px solid #edf1f6;
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+  .q-item:hover { background: #f8fafc; }
+  .q-item.selected {
+    background: var(--brand-soft);
+    border-left: 3px solid var(--brand);
+    padding-left: 11px;
+  }
+  .q-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 2px solid #b8c4d4;
+    background: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0;
+  }
+  .q-check.done {
+    background: var(--done);
+    border-color: var(--done);
+  }
+  .q-info { min-width: 0; flex: 1; }
+  .q-name {
+    font-weight: 600;
+    font-size: 14.5px;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .q-item.is-done .q-name {
+    color: var(--ink-soft);
+    text-decoration: line-through;
+    text-decoration-color: #9fb0c4;
+  }
+  .q-sub {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .q-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .q-badge.wa { background: #e7f6ec; color: #166534; }
+  .q-badge.mail { background: #e8f0fe; color: #1d4ed8; }
+  .q-badge.done { background: var(--done-bg); color: var(--done); }
+
+  /* Panel derecho: ficha */
+  .detail-panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+  .mobile-back {
+    display: none;
+    margin-bottom: 14px;
+  }
+  .detail-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .contact-name {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .contact-meta {
+    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  .contact-meta a {
+    color: var(--brand);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .contact-meta a:hover { text-decoration: underline; }
+
+  .confirm-area {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .confirm-stamp {
+    font-size: 12px;
+    color: var(--done);
+    font-weight: 600;
+  }
+
+  /* Botones */
+  .btn {
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 10px 15px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+    text-decoration: none;
+    min-height: 40px;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  .btn-wa {
+    background: var(--wa);
+    color: #fff;
+    padding: 13px 20px;
+    font-size: 15.5px;
+    min-height: 46px;
+  }
+  .btn-wa:hover { background: var(--wa-hover); }
+
+  .btn-confirm {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: #b8c4d4;
+  }
+  .btn-confirm:hover { background: var(--surface-tint); }
+  .btn-confirm.is-done {
+    background: var(--done-bg);
+    color: var(--done);
+    border-color: #99d5cb;
+  }
+
+  .btn-soft {
+    background: var(--surface-tint);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .btn-soft:hover { background: #e3eaf2; }
+
+  .btn-brand {
+    background: var(--brand);
+    color: #fff;
+  }
+  .btn-brand:hover { background: var(--brand-hover); }
+
+  .btn-danger {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border-color: #fecaca;
+  }
+
+  .btn-sm {
+    padding: 6px 11px;
+    font-size: 13px;
+    min-height: 34px;
+  }
+
+  /* Perfil de la agencia */
+  .agency-brief {
+    margin-top: 16px;
+    padding: 15px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f9fbfd;
+    display: grid;
+    gap: 10px;
+  }
+  .brief-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .brief-heading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .years-tag {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand);
+    background: var(--brand-soft);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .brief-desc {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .brief-key {
+    margin: 0;
+    padding: 9px 12px;
+    background: #eef6f7;
+    border-left: 3px solid var(--brand);
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  .listings-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .listings-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .listings-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .listing-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--brand);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    text-decoration: none;
+  }
+  .listing-link:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+  }
+
+  /* Mensaje y acciones */
+  .section {
+    margin-top: 20px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .msg-editor {
+    width: 100%;
+    min-height: 132px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  .msg-editor:focus {
+    outline: 2px solid var(--brand);
+    outline-offset: -1px;
+    background: var(--surface);
+  }
+  .primary-actions {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* Seguimiento */
+  .follow-row {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 10px;
+  }
+  .select-status, .note-input {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 14.5px;
+    font-family: inherit;
+    min-height: 42px;
+  }
+  .select-status:focus, .note-input:focus {
+    outline: 2px solid var(--brand);
+    outline-offset: -1px;
+    background: var(--surface);
+  }
+  .nav-footer {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--ink-soft);
+  }
+  .empty-state h3 { margin: 0 0 6px; color: var(--ink); }
+
+  /* Modales */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(19, 32, 48, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 22px;
+    box-shadow: 0 20px 50px rgba(19, 32, 48, 0.25);
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .modal-head h3 { margin: 0; font-size: 18px; }
+  .form-grid {
+    display: grid;
+    gap: 10px;
+  }
+  .modal-actions {
+    margin-top: 16px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Checklist masiva */
+  .bulk-list {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    max-height: 46vh;
+    overflow-y: auto;
+    margin: 12px 0;
+  }
+  .bulk-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #edf1f6;
+    cursor: pointer;
+  }
+  .bulk-item:last-child { border-bottom: none; }
+  .bulk-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--done);
+    flex-shrink: 0;
+  }
+  .bulk-name { font-weight: 600; font-size: 14.5px; }
+  .bulk-sub { font-size: 12.5px; color: var(--ink-soft); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(16px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 80;
+    max-width: 92vw;
+    text-align: center;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .hidden { display: none !important; }
+
+  /* Responsivo: Teléfono y Tablet vertical */
+  @media (max-width: 859px) {
+    .workspace {
+      grid-template-columns: 1fr;
+      padding: 12px 12px 28px;
+    }
+    .queue-panel {
+      position: static;
+      max-height: none;
+    }
+    .workspace.mobile-detail .queue-panel { display: none; }
+    .workspace:not(.mobile-detail) .detail-panel { display: none; }
+    .mobile-back { display: flex; justify-content: space-between; align-items: center; }
+    .detail-panel { padding: 16px; }
+    .follow-row { grid-template-columns: 1fr; }
+    .confirm-area { align-items: flex-start; width: 100%; }
+    .primary-actions .btn { flex: 1 1 100%; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de conexión inicial -->
+<div id="authScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <img src="./icons/icon-192.png" alt="Altitud Visual" class="auth-logo" />
+    <h1>Altitud Visual</h1>
+    <p>Conecta tu repositorio privado para sincronizar tus prospectos y seguimientos entre teléfono, tablet y PC.</p>
+
+    <label class="field-label" for="tokenInput">Token de GitHub (Fine-Grained PAT)</label>
+    <input id="tokenInput" class="text-input" type="password" placeholder="github_pat_..." autocomplete="off" />
+
+    <div id="authErr" class="auth-err"></div>
+
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-brand" style="flex:1;" id="btnConnect" onclick="connectWithToken()">Conectar y cargar datos</button>
+    </div>
+
+    <div class="auth-help">
+      El token se guarda <strong>solo en este dispositivo</strong> y habla directo con GitHub (<code>RafaelVM90/cerebro-personal</code>).<br />
+      Si aún no tienes token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crea uno aquí</a> con permiso <strong>Contents: Read and write</strong> solo para <code>cerebro-personal</code>.
+    </div>
+  </div>
+</div>
+
+<!-- App principal -->
+<div id="appShell" class="hidden">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-block">
+        <img src="./icons/icon-192.png" alt="Altitud Visual" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">Altitud Visual</h1>
+          <div class="brand-sub">Mesa de prospección · Tijuana</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnInstall" class="btn btn-brand btn-sm hidden" onclick="triggerInstall()">Instalar app</button>
+        <button id="syncPill" class="sync-pill" onclick="syncNow(true)" title="Tocar para sincronizar ahora">
+          <span class="sync-dot"></span>
+          <span id="syncText">Sincronizando…</span>
+        </button>
+        <div class="daily-meter" id="dailyMeter">
+          <span id="dailyLabel">0 de 15 hoy</span>
+          <div class="meter-track"><div class="meter-fill" id="dailyFill" style="width:0%"></div></div>
+        </div>
+        <button class="btn btn-soft btn-sm" onclick="openAddModal()">+ Contacto</button>
+        <button class="btn btn-soft btn-sm" onclick="openSettingsModal()">Ajustes</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="queue-panel">
+      <div class="queue-head">
+        <input id="searchInput" class="search-input" type="search" placeholder="Buscar agencia, zona o teléfono..." oninput="renderQueue()" />
+        <div class="tabs">
+          <button class="tab active" id="tab-pendientes" onclick="setTab('pendientes')">Pendientes (0)</button>
+          <button class="tab" id="tab-contactados" onclick="setTab('contactados')">Contactados (0)</button>
+          <button class="tab" id="tab-todos" onclick="setTab('todos')">Todos (0)</button>
+        </div>
+      </div>
+      <div class="queue-list" id="queueList"></div>
+    </aside>
+
+    <section class="detail-panel" id="detailPanel">
+      <div class="empty-state"><h3>Cargando prospectos…</h3></div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal: Agregar contacto -->
+<div class="modal-backdrop" id="addModal" onclick="if(event.target===this) closeAddModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Nuevo contacto</h3>
+      <button class="btn btn-soft btn-sm" onclick="closeAddModal()">Cerrar</button>
+    </div>
+    <div class="form-grid">
+      <input id="newNombre" class="text-input" placeholder="Nombre de la agencia o asesor *" />
+      <input id="newContacto" class="text-input" placeholder="Saludo (ej. equipo de X o nombre)" />
+      <input id="newZona" class="text-input" placeholder="Zona (ej. Zona Río, Playas)" />
+      <input id="newWa" class="text-input" inputmode="tel" placeholder="WhatsApp con código país (ej. 526641234567)" />
+      <input id="newEmail" class="text-input" type="email" placeholder="Correo electrónico (opcional)" />
+      <input id="newWeb" class="text-input" type="url" placeholder="Sitio web (opcional)" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-soft" onclick="closeAddModal()">Cancelar</button>
+      <button class="btn btn-brand" onclick="saveNewContact()">Guardar y sincronizar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Ajustes / Marcar ya contactados / CSV -->
+<div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Ajustes y migración</h3>
+      <button class="btn btn-soft btn-sm" onclick="closeSettingsModal()">Cerrar</button>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <strong style="font-size:14.5px;">Marcar proveedores ya contactados</strong>
+      <p style="margin:4px 0 8px;font-size:13.5px;color:var(--ink-soft);">
+        Si ya contactaste a algunos antes de instalar esta app, paloméalos aquí y se sincronizan en todos tus dispositivos.
+      </p>
+      <div class="bulk-list" id="bulkList"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select id="bulkChannel" class="select-status" style="flex:1;min-width:150px;">
+          <option value="WhatsApp">Canal: WhatsApp</option>
+          <option value="Correo">Canal: Correo</option>
+          <option value="Confirmado">Canal: Confirmado</option>
+        </select>
+        <button class="btn btn-brand" onclick="applyBulkContacted()">Guardar selección</button>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button class="btn btn-soft btn-sm" onclick="exportCSV()">Exportar CSV</button>
+      <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+        Importar CSV anterior
+        <input type="file" accept=".csv,text/csv" style="display:none;" onchange="importCSV(event)" />
+      </label>
+      <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="disconnectDevice()">Cambiar token</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const GH_OWNER = "RafaelVM90";
+const GH_REPO = "cerebro-personal";
+const GH_BRANCH = "main";
+const PROSPECTS_PATH = "archivos/P9_sistema-ia/estudio-video/altitud-visual/prospeccion/lote_01_tijuana_residencial.json";
+const STATE_PATH = "archivos/P9_sistema-ia/estudio-video/altitud-visual/prospeccion/estado_prospeccion.json";
+
+const K_TOKEN = "av_gh_token_v1";
+const K_PROSPECTS_CACHE = "av_prospects_cache_v1";
+const K_STATE_CACHE = "av_state_cache_v1";
+const K_DIRTY = "av_state_dirty_v1";
+
+let baseProspects = [];
+let appState = { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+let remoteStateSha = null;
+let currentTab = "pendientes";
+let selectedId = null;
+let mobileView = "list"; // "list" | "detail"
+let syncTimer = null;
+let pushDebounce = null;
+let isSyncing = false;
+let deferredInstallPrompt = null;
+
+/* --- Utilidades seguras --- */
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeUrl(u) {
+  try {
+    const parsed = new URL(String(u || "").trim());
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+  } catch {}
+  return "";
+}
+
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function b64ToUtf8(b64) {
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function utf8ToB64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+function setSyncUI(status, text) {
+  const pill = document.getElementById("syncPill");
+  const label = document.getElementById("syncText");
+  if (!pill || !label) return;
+  pill.className = "sync-pill " + status;
+  label.textContent = text;
+}
+
+/* --- Caché local --- */
+function loadLocalCache() {
+  try { baseProspects = JSON.parse(localStorage.getItem(K_PROSPECTS_CACHE) || "[]"); } catch { baseProspects = []; }
+  try {
+    const s = JSON.parse(localStorage.getItem(K_STATE_CACHE) || "null");
+    if (s && typeof s === "object") {
+      appState = {
+        version: 1,
+        updatedAt: s.updatedAt || "",
+        records: s.records || {},
+        customProspects: Array.isArray(s.customProspects) ? s.customProspects : [],
+        dailyCounts: s.dailyCounts || {}
+      };
+    }
+  } catch {}
+}
+
+function saveLocalCache(markDirty) {
+  localStorage.setItem(K_STATE_CACHE, JSON.stringify(appState));
+  if (markDirty) localStorage.setItem(K_DIRTY, "1");
+}
+
+/* --- GitHub API --- */
+function getToken() { return (localStorage.getItem(K_TOKEN) || "").trim(); }
+
+async function ghGetFile(path, tokenOverride) {
+  const token = tokenOverride || getToken();
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}?ref=${GH_BRANCH}&t=${Date.now()}`;
+  const res = await fetch(url, {
+    cache: "no-store",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github+json"
+    }
+  });
+  if (res.status === 404) return { exists: false, sha: null, data: null };
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`GitHub ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  const json = await res.json();
+  const content = b64ToUtf8(json.content || "");
+  return { exists: true, sha: json.sha, data: JSON.parse(content) };
+}
+
+async function ghPutFile(path, obj, sha, message) {
+  const token = getToken();
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}`;
+  const body = {
+    message: message || "Altitud Visual: actualiza estado de prospección",
+    content: utf8ToB64(JSON.stringify(obj, null, 2) + "\n"),
+    branch: GH_BRANCH
+  };
+  if (sha) body.sha = sha;
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+  if (res.status === 409 || res.status === 422) {
+    const err = new Error("CONFLICT");
+    err.code = 409;
+    throw err;
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`GitHub PUT ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  const json = await res.json();
+  return json.content && json.content.sha ? json.content.sha : sha;
+}
+
+/* --- Merge sin pérdida de datos entre dispositivos --- */
+function mergeStates(remote, local) {
+  const r = remote || { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+  const l = local || { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+
+  const mergedRecords = {};
+  const allIds = new Set([...Object.keys(r.records || {}), ...Object.keys(l.records || {})]);
+  for (const id of allIds) {
+    const rr = (r.records || {})[id];
+    const ll = (l.records || {})[id];
+    if (rr && !ll) mergedRecords[id] = rr;
+    else if (ll && !rr) mergedRecords[id] = ll;
+    else {
+      const rt = rr.updatedAt || "";
+      const lt = ll.updatedAt || "";
+      mergedRecords[id] = lt >= rt ? { ...rr, ...ll } : { ...ll, ...rr };
+    }
+  }
+
+  const customMap = new Map();
+  for (const p of (r.customProspects || [])) customMap.set(p.id, p);
+  for (const p of (l.customProspects || [])) customMap.set(p.id, p);
+
+  const daily = { ...(r.dailyCounts || {}) };
+  for (const [day, val] of Object.entries(l.dailyCounts || {})) {
+    daily[day] = Math.max(Number(daily[day] || 0), Number(val || 0));
+  }
+
+  const latestTs = [r.updatedAt || "", l.updatedAt || ""].sort().pop() || new Date().toISOString();
+  return {
+    version: 1,
+    updatedAt: latestTs,
+    records: mergedRecords,
+    customProspects: Array.from(customMap.values()),
+    dailyCounts: daily
+  };
+}
+
+async function syncNow(showToast) {
+  if (!getToken() || isSyncing) return;
+  if (!navigator.onLine) {
+    setSyncUI("dirty", "Sin conexión (local)");
+    return;
+  }
+  isSyncing = true;
+  setSyncUI("syncing", "Sincronizando…");
+  try {
+    const [pRes, sRes] = await Promise.all([
+      ghGetFile(PROSPECTS_PATH),
+      ghGetFile(STATE_PATH)
+    ]);
+
+    if (pRes.exists && Array.isArray(pRes.data)) {
+      baseProspects = pRes.data;
+      localStorage.setItem(K_PROSPECTS_CACHE, JSON.stringify(baseProspects));
+    }
+
+    const remoteData = sRes.exists ? sRes.data : { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+    remoteStateSha = sRes.sha;
+    const isDirty = localStorage.getItem(K_DIRTY) === "1";
+
+    if (isDirty) {
+      appState = mergeStates(remoteData, appState);
+      appState.updatedAt = new Date().toISOString();
+      try {
+        remoteStateSha = await ghPutFile(STATE_PATH, appState, remoteStateSha);
+      } catch (e) {
+        if (e.code === 409) {
+          const fresh = await ghGetFile(STATE_PATH);
+          remoteStateSha = fresh.sha;
+          appState = mergeStates(fresh.data, appState);
+          appState.updatedAt = new Date().toISOString();
+          remoteStateSha = await ghPutFile(STATE_PATH, appState, remoteStateSha);
+        } else {
+          throw e;
+        }
+      }
+      localStorage.removeItem(K_DIRTY);
+    } else {
+      appState = mergeStates(remoteData, appState);
+    }
+
+    saveLocalCache(false);
+    const hhmm = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+    setSyncUI("ok", `Sincronizado · ${hhmm}`);
+    renderAll();
+    if (showToast) toast("Sincronizado con la nube");
+  } catch (err) {
+    console.error("Sync error:", err);
+    setSyncUI("error", "Error de sync");
+    if (showToast) toast("No se pudo sincronizar (guardado local)");
+  } finally {
+    isSyncing = false;
+  }
+}
+
+function schedulePush() {
+  appState.updatedAt = new Date().toISOString();
+  saveLocalCache(true);
+  setSyncUI("dirty", "Guardando…");
+  clearTimeout(pushDebounce);
+  pushDebounce = setTimeout(() => syncNow(false), 700);
+}
+
+/* --- Conexión inicial --- */
+async function connectWithToken() {
+  const inp = document.getElementById("tokenInput");
+  const errBox = document.getElementById("authErr");
+  const btn = document.getElementById("btnConnect");
+  const tok = inp.value.trim();
+  errBox.style.display = "none";
+  if (!tok) {
+    errBox.textContent = "Pega tu token de GitHub para continuar.";
+    errBox.style.display = "block";
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Verificando acceso…";
+  try {
+    const pRes = await ghGetFile(PROSPECTS_PATH, tok);
+    if (!pRes.exists) throw new Error("No se encontró el archivo de prospectos en cerebro-personal.");
+    localStorage.setItem(K_TOKEN, tok);
+    baseProspects = pRes.data;
+    localStorage.setItem(K_PROSPECTS_CACHE, JSON.stringify(baseProspects));
+    inp.value = "";
+    showApp();
+    await syncNow(false);
+    toast("Conectado y sincronizado");
+  } catch (e) {
+    errBox.textContent = "Token inválido o sin permiso de lectura/escritura en cerebro-personal.";
+    errBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Conectar y cargar datos";
+  }
+}
+
+function disconnectDevice() {
+  if (!confirm("¿Desconectar este dispositivo y cambiar el token de GitHub?")) return;
+  localStorage.removeItem(K_TOKEN);
+  closeSettingsModal();
+  showAuth();
+}
+
+/* --- Datos y lógica de prospección --- */
+function getProspects() {
+  return [...baseProspects, ...(appState.customProspects || [])];
+}
+
+function getRecord(id) {
+  return (appState.records && appState.records[id]) || {
+    contacted: false,
+    status: "pendiente",
+    note: "",
+    channel: "",
+    contactedAt: "",
+    variante: null,
+    customMsg: "",
+    updatedAt: ""
+  };
+}
+
+function updateRecord(id, patch) {
+  if (!appState.records) appState.records = {};
+  appState.records[id] = {
+    ...getRecord(id),
+    ...patch,
+    updatedAt: new Date().toISOString()
+  };
+  schedulePush();
+}
+
+function getTodayCount() {
+  return Number((appState.dailyCounts && appState.dailyCounts[todayISO()]) || 0);
+}
+
+function bumpTodayCount(delta) {
+  if (!appState.dailyCounts) appState.dailyCounts = {};
+  const d = todayISO();
+  appState.dailyCounts[d] = Math.max(0, Number(appState.dailyCounts[d] || 0) + delta);
+}
+
+function buildTemplate(p, varianteIdx) {
+  const c = p.contacto || `equipo de ${p.nombre}`;
+  const zona = p.zona || "Tijuana";
+  const templates = [
+    `Hola ${c}, buenos dias. Ando probando este formato de video corto para propiedades en Tijuana (sobrevuelo aereo + virtual staging usando las fotos que ya tienen, tambien sale en ingles). Si les late, les puedo hacer uno de prueba gratis con alguna casa o depa que traigan ahorita, sin compromiso, a mi me sirve para seguir afinandolo y armar portafolio. Saludos`,
+    `Buenos dias ${c}, les comparto una muestra rapida de un formato de video que estoy haciendo para propiedades en ${zona} (toma aerea de ubicacion + espacios amueblados virtualmente, sin necesidad de ir al lugar). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso para seguir armando portafolio. Como ven?`,
+    `Hola ${c}, les mando un ejemplo corto de videos para redes y WhatsApp que estoy armando para inmobiliarias en Tijuana (ubicacion aerea + virtual staging a partir de sus mismas fotos, en espanol o ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato, si tienen alguna propiedad donde les sirva me avisan y lo armamos. Saludos`,
+    `Buenos dias ${c}, estoy armando videos cortos con vista aerea y virtual staging para casas y departamentos en Tijuana (sin tener que visitar la propiedad). Les paso este demo rapido; si les sirve para alguna propiedad que traigan ahorita, les puedo hacer el primero gratis sin compromiso para seguir afinando el formato y armar portafolio. Saludos`
+  ];
+  return templates[(varianteIdx || 0) % templates.length];
+}
+
+function getMessage(p) {
+  const rec = getRecord(p.id);
+  if (rec.customMsg) return rec.customMsg;
+  const idx = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
+  return buildTemplate(p, idx);
+}
+
+function markContacted(id, channelLabel) {
+  const rec = getRecord(id);
+  const nowStr = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  const dateStr = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
+  if (!rec.contacted) bumpTodayCount(1);
+  updateRecord(id, {
+    contacted: true,
+    status: rec.status === "pendiente" ? (channelLabel === "Correo" ? "correo_enviado" : "wa_enviado") : rec.status,
+    channel: channelLabel || rec.channel || "Manual",
+    contactedAt: `${dateStr}, ${nowStr}`
+  });
+  renderAll();
+  toast(channelLabel ? `Contactado (${channelLabel})` : "Marcado como contactado");
+}
+
+function toggleContacted(id, ev) {
+  if (ev) ev.stopPropagation();
+  const rec = getRecord(id);
+  if (rec.contacted) {
+    bumpTodayCount(-1);
+    updateRecord(id, { contacted: false, status: "pendiente", channel: "", contactedAt: "" });
+    renderAll();
+    toast("Regresado a pendientes");
+  } else {
+    markContacted(id, "Confirmado");
+  }
+}
+
+function sendWhatsApp(id, withText) {
+  const p = getProspects().find(x => x.id === id);
+  if (!p || !p.whatsapp) return;
+  const msg = getMessage(p);
+  const url = withText
+    ? `https://wa.me/${encodeURIComponent(p.whatsapp)}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/${encodeURIComponent(p.whatsapp)}`;
+  window.open(url, "_blank", "noopener");
+  markContacted(id, "WhatsApp");
+}
+
+function sendEmail(id) {
+  const p = getProspects().find(x => x.id === id);
+  if (!p || !p.email) return;
+  const subject = `Video de prueba gratis para una propiedad de ${p.nombre}`;
+  const body = getMessage(p) + "\n\nSi les interesa ver un demo rapido de 40 segundos, respondanme por aqui o por WhatsApp y se los mando directo.";
+  window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  markContacted(id, "Correo");
+}
+
+function rotateVariant(id) {
+  const p = getProspects().find(x => x.id === id);
+  const rec = getRecord(id);
+  const current = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
+  const next = (current + 1) % 4;
+  updateRecord(id, { variante: next, customMsg: "" });
+  renderDetail();
+  toast(`Versión ${next + 1} de 4`);
+}
+
+function onMsgEdit(id, val) {
+  updateRecord(id, { customMsg: val });
+}
+
+function setFollowStatus(id, status) {
+  const isDone = status !== "pendiente";
+  const rec = getRecord(id);
+  const patch = { status, contacted: isDone };
+  if (isDone && !rec.contacted) {
+    bumpTodayCount(1);
+    patch.contactedAt = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
+  } else if (!isDone && rec.contacted) {
+    bumpTodayCount(-1);
+  }
+  updateRecord(id, patch);
+  renderAll();
+}
+
+function saveNote(id, val) {
+  updateRecord(id, { note: val });
+}
+
+function goNextPending() {
+  const all = getProspects();
+  if (!all.length) return;
+  const idx = Math.max(0, all.findIndex(x => x.id === selectedId));
+  for (let offset = 1; offset <= all.length; offset++) {
+    const cand = all[(idx + offset) % all.length];
+    if (!getRecord(cand.id).contacted) {
+      selectedId = cand.id;
+      mobileView = "detail";
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+  }
+  toast("Ya contactaste a todo este lote");
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+  document.getElementById("tab-" + tab).classList.add("active");
+  renderQueue();
+}
+
+function selectProspect(id) {
+  selectedId = id;
+  mobileView = "detail";
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function backToList() {
+  mobileView = "list";
+  updateMobileViewClass();
+}
+
+function updateMobileViewClass() {
+  const ws = document.getElementById("workspace");
+  if (!ws) return;
+  ws.classList.toggle("mobile-detail", mobileView === "detail");
+}
+
+function copyText(text, label) {
+  navigator.clipboard.writeText(text).then(() => toast(label || "Copiado")).catch(() => toast("No se pudo copiar"));
+}
+
+/* --- Render --- */
+function renderTopbar() {
+  const hoy = getTodayCount();
+  const pct = Math.min(100, Math.round((hoy / 15) * 100));
+  document.getElementById("dailyLabel").textContent = `${hoy} de 15 hoy`;
+  document.getElementById("dailyFill").style.width = pct + "%";
+  document.getElementById("dailyMeter").classList.toggle("limit", hoy >= 15);
+}
+
+function renderQueue() {
+  const all = getProspects();
+  const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+
+  let pendCount = 0, doneCount = 0;
+  all.forEach(p => getRecord(p.id).contacted ? doneCount++ : pendCount++);
+  document.getElementById("tab-pendientes").textContent = `Pendientes (${pendCount})`;
+  document.getElementById("tab-contactados").textContent = `Contactados (${doneCount})`;
+  document.getElementById("tab-todos").textContent = `Todos (${all.length})`;
+
+  const list = all.filter(p => {
+    const rec = getRecord(p.id);
+    if (currentTab === "pendientes" && rec.contacted) return false;
+    if (currentTab === "contactados" && !rec.contacted) return false;
+    if (q) {
+      const hay = `${p.nombre} ${p.zona} ${p.whatsapp} ${p.email}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!selectedId && list.length) selectedId = list[0].id;
+
+  const box = document.getElementById("queueList");
+  if (!list.length) {
+    box.innerHTML = `<div class="empty-state"><h3>Sin contactos aquí</h3><p>Cambia de pestaña o limpia la búsqueda.</p></div>`;
+    return;
+  }
+
+  box.innerHTML = list.map(p => {
+    const rec = getRecord(p.id);
+    const isSel = p.id === selectedId;
+    const badge = rec.contacted
+      ? `<span class="q-badge done">Listo</span>`
+      : (p.whatsapp ? `<span class="q-badge wa">WA</span>` : `<span class="q-badge mail">Email</span>`);
+    return `
+      <div class="q-item ${isSel ? "selected" : ""} ${rec.contacted ? "is-done" : ""}" onclick="selectProspect('${esc(p.id)}')">
+        <button class="q-check ${rec.contacted ? "done" : ""}" title="${rec.contacted ? "Quitar marca" : "Marcar contactado"}" onclick="toggleContacted('${esc(p.id)}', event)">${rec.contacted ? "✓" : ""}</button>
+        <div class="q-info">
+          <div class="q-name">${esc(p.nombre)}</div>
+          <div class="q-sub">${esc(p.zona || "Tijuana")}</div>
+        </div>
+        ${badge}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderDetail() {
+  const all = getProspects();
+  const p = all.find(x => x.id === selectedId) || all[0];
+  const panel = document.getElementById("detailPanel");
+  if (!p) {
+    panel.innerHTML = `<div class="empty-state"><h3>No hay contactos</h3></div>`;
+    return;
+  }
+  selectedId = p.id;
+  const rec = getRecord(p.id);
+  const msg = getMessage(p);
+  const webHref = safeUrl(p.web);
+  const props = Array.isArray(p.propiedades) ? p.propiedades : [];
+
+  panel.innerHTML = `
+    <div class="mobile-back">
+      <button class="btn btn-soft btn-sm" onclick="backToList()">← Volver a la lista</button>
+      <button class="btn btn-brand btn-sm" onclick="goNextPending()">Siguiente →</button>
+    </div>
+
+    <div class="detail-top">
+      <div>
+        <h2 class="contact-name">${esc(p.nombre)}</h2>
+        <div class="contact-meta">
+          <span>${esc(p.zona || "Tijuana")}</span>
+          ${p.whatsapp ? `<span>+${esc(p.whatsapp)}</span>` : `<span>Sin WhatsApp público</span>`}
+          ${p.email ? `<span>${esc(p.email)}</span>` : ``}
+          ${webHref ? `<a href="${esc(webHref)}" target="_blank" rel="noopener">Abrir sitio</a>` : ``}
+        </div>
+      </div>
+      <div class="confirm-area">
+        <button class="btn btn-confirm ${rec.contacted ? "is-done" : ""}" onclick="toggleContacted('${esc(p.id)}')">
+          ${rec.contacted ? "✓ Contactado" : "Marcar como contactado"}
+        </button>
+        ${rec.contacted && rec.contactedAt ? `<span class="confirm-stamp">${esc(rec.channel || "Confirmado")} · ${esc(rec.contactedAt)}</span>` : ``}
+      </div>
+    </div>
+
+    ${(p.descripcion || props.length) ? `
+      <div class="agency-brief">
+        <div class="brief-top">
+          <h3 class="brief-heading">Sobre esta agencia</h3>
+          ${p.anos ? `<span class="years-tag">${esc(p.anos)}</span>` : ``}
+        </div>
+        ${p.descripcion ? `<p class="brief-desc">${esc(p.descripcion)}</p>` : ``}
+        ${p.dato_clave ? `<p class="brief-key"><strong>Dato clave:</strong> ${esc(p.dato_clave)}</p>` : ``}
+        ${props.length ? `
+          <div class="listings-wrap">
+            <span class="listings-label">Propiedades activas en su sitio</span>
+            <div class="listings-grid">
+              ${props.map(pr => {
+                const u = safeUrl(pr.url);
+                return u ? `<a class="listing-link" href="${esc(u)}" target="_blank" rel="noopener">${esc(pr.titulo)}</a>` : "";
+              }).join("")}
+            </div>
+          </div>
+        ` : ``}
+      </div>
+    ` : ``}
+
+    <div class="section">
+      <div class="section-head">
+        <h3 class="section-title">Mensaje listo para enviar</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-soft btn-sm" onclick="rotateVariant('${esc(p.id)}')">Cambiar redacción</button>
+          <button class="btn btn-soft btn-sm" onclick="copyText(document.getElementById('msgBox').value, 'Mensaje copiado')">Copiar</button>
+        </div>
+      </div>
+      <textarea class="msg-editor" id="msgBox" oninput="onMsgEdit('${esc(p.id)}', this.value)">${esc(msg)}</textarea>
+
+      <div class="primary-actions">
+        ${p.whatsapp ? `
+          <button class="btn btn-wa" onclick="sendWhatsApp('${esc(p.id)}', true)">Enviar por WhatsApp</button>
+          <button class="btn btn-soft" onclick="sendWhatsApp('${esc(p.id)}', false)">Chat vacío (para video)</button>
+        ` : ``}
+        ${p.email ? `
+          <button class="btn btn-brand" onclick="sendEmail('${esc(p.id)}')">Enviar por correo</button>
+        ` : ``}
+      </div>
+    </div>
+
+    <div class="follow-row">
+      <select class="select-status" onchange="setFollowStatus('${esc(p.id)}', this.value)">
+        <option value="pendiente" ${rec.status === "pendiente" ? "selected" : ""}>Pendiente</option>
+        <option value="wa_enviado" ${rec.status === "wa_enviado" ? "selected" : ""}>Enviado por WhatsApp</option>
+        <option value="correo_enviado" ${rec.status === "correo_enviado" ? "selected" : ""}>Enviado por correo</option>
+        <option value="respondio" ${rec.status === "respondio" ? "selected" : ""}>Respondió</option>
+        <option value="prueba" ${rec.status === "prueba" ? "selected" : ""}>Aceptó prueba gratis</option>
+        <option value="descartado" ${rec.status === "descartado" ? "selected" : ""}>No interesado</option>
+      </select>
+      <input type="text" class="note-input" placeholder="Anota qué te dijo o cuándo darle seguimiento..." value="${esc(rec.note || "")}" oninput="saveNote('${esc(p.id)}', this.value)" />
+    </div>
+
+    <div class="nav-footer">
+      <span style="font-size:13px;color:var(--ink-soft);">Cada acción se sincroniza automáticamente con tu teléfono y tablet.</span>
+      <button class="btn btn-brand" onclick="goNextPending()">Siguiente pendiente</button>
+    </div>
+  `;
+}
+
+function renderAll() {
+  renderTopbar();
+  renderQueue();
+  renderDetail();
+  updateMobileViewClass();
+}
+
+/* --- Modales --- */
+function openAddModal() { document.getElementById("addModal").classList.add("open"); }
+function closeAddModal() { document.getElementById("addModal").classList.remove("open"); }
+
+function saveNewContact() {
+  const nombre = document.getElementById("newNombre").value.trim();
+  if (!nombre) { toast("Escribe el nombre del contacto"); return; }
+  const contacto = document.getElementById("newContacto").value.trim() || `equipo de ${nombre}`;
+  const zona = document.getElementById("newZona").value.trim() || "Tijuana";
+  const whatsapp = document.getElementById("newWa").value.replace(/\D/g, "");
+  const email = document.getElementById("newEmail").value.trim();
+  const web = document.getElementById("newWeb").value.trim();
+  if (!appState.customProspects) appState.customProspects = [];
+  const newItem = {
+    id: "TJ-C" + Date.now().toString(36).toUpperCase(),
+    nombre, contacto, zona, ciudad: "Tijuana", tipo: whatsapp ? "Residencial" : "Solo correo",
+    whatsapp, email, web, variante: appState.customProspects.length % 4
+  };
+  appState.customProspects.push(newItem);
+  selectedId = newItem.id;
+  mobileView = "detail";
+  schedulePush();
+  closeAddModal();
+  ["newNombre","newContacto","newZona","newWa","newEmail","newWeb"].forEach(id => document.getElementById(id).value = "");
+  renderAll();
+  toast("Contacto agregado y sincronizando");
+}
+
+function openSettingsModal() {
+  const box = document.getElementById("bulkList");
+  const all = getProspects();
+  box.innerHTML = all.map(p => {
+    const rec = getRecord(p.id);
+    return `
+      <label class="bulk-item">
+        <input type="checkbox" data-pid="${esc(p.id)}" ${rec.contacted ? "checked" : ""} />
+        <div>
+          <div class="bulk-name">${esc(p.nombre)}</div>
+          <div class="bulk-sub">${esc(p.zona || "Tijuana")} · ${esc(p.id)}</div>
+        </div>
+      </label>
+    `;
+  }).join("");
+  document.getElementById("settingsModal").classList.add("open");
+}
+
+function closeSettingsModal() { document.getElementById("settingsModal").classList.remove("open"); }
+
+function applyBulkContacted() {
+  const channel = document.getElementById("bulkChannel").value || "WhatsApp";
+  const dateStr = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
+  const checks = document.querySelectorAll("#bulkList input[type='checkbox']");
+  let changed = 0;
+  checks.forEach(cb => {
+    const id = cb.getAttribute("data-pid");
+    const rec = getRecord(id);
+    if (cb.checked && !rec.contacted) {
+      updateRecord(id, {
+        contacted: true,
+        status: channel === "Correo" ? "correo_enviado" : "wa_enviado",
+        channel,
+        contactedAt: rec.contactedAt || `${dateStr} (previo)`
+      });
+      changed++;
+    } else if (!cb.checked && rec.contacted) {
+      updateRecord(id, { contacted: false, status: "pendiente", channel: "", contactedAt: "" });
+      changed++;
+    }
+  });
+  closeSettingsModal();
+  renderAll();
+  toast(changed ? `${changed} contacto(s) actualizados y sincronizando` : "Sin cambios");
+}
+
+function exportCSV() {
+  const rows = [["id","nombre","zona","whatsapp","email","contactado","estado","canal","fecha","notas"]];
+  for (const p of getProspects()) {
+    const r = getRecord(p.id);
+    rows.push([p.id, p.nombre, p.zona, p.whatsapp, p.email, r.contacted ? "Si" : "No", r.status, r.channel, r.contactedAt, r.note]);
+  }
+  const csv = rows.map(r => r.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.download = `altitud_visual_${todayISO()}.csv`;
+  a.click();
+}
+
+function parseCSVLine(line) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === ',') { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function importCSV(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = String(reader.result || "").split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) { toast("CSV vacío"); return; }
+    const header = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
+    const iId = header.indexOf("id");
+    const iCont = header.indexOf("contactado");
+    const iEst = header.indexOf("estado");
+    const iCan = header.indexOf("canal");
+    const iFec = header.indexOf("fecha");
+    const iNot = header.indexOf("notas");
+    let imported = 0;
+    for (let k = 1; k < lines.length; k++) {
+      const cols = parseCSVLine(lines[k]);
+      const id = iId >= 0 ? cols[iId] : "";
+      if (!id) continue;
+      const contacted = iCont >= 0 && /^(si|sí|true|1)$/i.test(cols[iCont] || "");
+      const status = (iEst >= 0 && cols[iEst]) ? cols[iEst] : (contacted ? "wa_enviado" : "pendiente");
+      const channel = iCan >= 0 ? (cols[iCan] || "") : "";
+      const contactedAt = iFec >= 0 ? (cols[iFec] || "") : "";
+      const note = iNot >= 0 ? (cols[iNot] || "") : "";
+      if (contacted || note || status !== "pendiente") {
+        updateRecord(id, { contacted, status, channel, contactedAt, note });
+        imported++;
+      }
+    }
+    closeSettingsModal();
+    renderAll();
+    toast(`Importados ${imported} registros y sincronizando`);
+  };
+  reader.readAsText(file, "utf-8");
+  ev.target.value = "";
+}
+
+/* --- PWA Install & Ciclo de vida --- */
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById("btnInstall").classList.remove("hidden");
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  document.getElementById("btnInstall").classList.add("hidden");
+  toast("App instalada");
+});
+
+async function triggerInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById("btnInstall").classList.add("hidden");
+}
+
+function showAuth() {
+  document.getElementById("authScreen").classList.remove("hidden");
+  document.getElementById("appShell").classList.add("hidden");
+}
+
+function showApp() {
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appShell").classList.remove("hidden");
+  renderAll();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && getToken()) syncNow(false);
+});
+window.addEventListener("online", () => {
+  if (getToken()) syncNow(false);
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+(function init() {
+  loadLocalCache();
+  if (!getToken()) {
+    showAuth();
+  } else {
+    showApp();
+    syncNow(false);
+  }
+  syncTimer = setInterval(() => {
+    if (!document.hidden && getToken()) syncNow(false);
+  }, 25000);
+})();
+</script>
+</body>
+</html>
