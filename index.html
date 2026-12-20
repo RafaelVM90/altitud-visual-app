@@ -325,9 +325,9 @@
     padding-left: 11px;
   }
   .q-check {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
     border: 2px solid #b8c4d4;
     background: var(--surface);
     display: inline-flex;
@@ -336,7 +336,7 @@
     flex-shrink: 0;
     cursor: pointer;
     color: #fff;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     padding: 0;
   }
@@ -925,6 +925,8 @@ let mobileView = "list"; // "list" | "detail"
 let syncTimer = null;
 let pushDebounce = null;
 let isSyncing = false;
+let localRev = 0;
+let pendingSync = false;
 let deferredInstallPrompt = null;
 
 /* --- Utilidades seguras --- */
@@ -1081,29 +1083,29 @@ function mergeStates(remote, local) {
   for (const p of (r.customProspects || [])) customMap.set(p.id, p);
   for (const p of (l.customProspects || [])) customMap.set(p.id, p);
 
-  const daily = { ...(r.dailyCounts || {}) };
-  for (const [day, val] of Object.entries(l.dailyCounts || {})) {
-    daily[day] = Math.max(Number(daily[day] || 0), Number(val || 0));
-  }
-
   const latestTs = [r.updatedAt || "", l.updatedAt || ""].sort().pop() || new Date().toISOString();
   return {
     version: 1,
     updatedAt: latestTs,
     records: mergedRecords,
-    customProspects: Array.from(customMap.values()),
-    dailyCounts: daily
+    customProspects: Array.from(customMap.values())
   };
 }
 
 async function syncNow(showToast) {
-  if (!getToken() || isSyncing) return;
+  if (!getToken()) return;
+  if (isSyncing) {
+    pendingSync = true;
+    return;
+  }
   if (!navigator.onLine) {
     setSyncUI("dirty", "Sin conexión (local)");
     return;
   }
   isSyncing = true;
+  pendingSync = false;
   setSyncUI("syncing", "Sincronizando…");
+  const revAtStart = localRev;
   try {
     const [pRes, sRes] = await Promise.all([
       ghGetFile(PROSPECTS_PATH),
@@ -1115,11 +1117,12 @@ async function syncNow(showToast) {
       localStorage.setItem(K_PROSPECTS_CACHE, JSON.stringify(baseProspects));
     }
 
-    const remoteData = sRes.exists ? sRes.data : { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+    const remoteData = sRes.exists ? sRes.data : { version: 1, updatedAt: "", records: {}, customProspects: [] };
     remoteStateSha = sRes.sha;
-    const isDirty = localStorage.getItem(K_DIRTY) === "1";
+    const isDirty = localStorage.getItem(K_DIRTY) === "1" || localRev !== revAtStart;
 
     if (isDirty) {
+      const pushRev = localRev;
       appState = mergeStates(remoteData, appState);
       appState.updatedAt = new Date().toISOString();
       try {
@@ -1135,7 +1138,11 @@ async function syncNow(showToast) {
           throw e;
         }
       }
-      localStorage.removeItem(K_DIRTY);
+      if (localRev === pushRev) {
+        localStorage.removeItem(K_DIRTY);
+      } else {
+        pendingSync = true;
+      }
     } else {
       appState = mergeStates(remoteData, appState);
     }
@@ -1143,7 +1150,7 @@ async function syncNow(showToast) {
     saveLocalCache(false);
     const hhmm = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
     setSyncUI("ok", `Sincronizado · ${hhmm}`);
-    renderAll();
+    renderAfterSync();
     if (showToast) toast("Sincronizado con la nube");
   } catch (err) {
     console.error("Sync error:", err);
@@ -1151,10 +1158,15 @@ async function syncNow(showToast) {
     if (showToast) toast("No se pudo sincronizar (guardado local)");
   } finally {
     isSyncing = false;
+    if (pendingSync && navigator.onLine) {
+      pendingSync = false;
+      setTimeout(() => syncNow(false), 300);
+    }
   }
 }
 
 function schedulePush() {
+  localRev++;
   appState.updatedAt = new Date().toISOString();
   saveLocalCache(true);
   setSyncUI("dirty", "Guardando…");
@@ -1196,8 +1208,15 @@ async function connectWithToken() {
 }
 
 function disconnectDevice() {
-  if (!confirm("¿Desconectar este dispositivo y cambiar el token de GitHub?")) return;
+  if (!confirm("¿Desconectar este dispositivo y limpiar los datos locales?")) return;
   localStorage.removeItem(K_TOKEN);
+  localStorage.removeItem(K_PROSPECTS_CACHE);
+  localStorage.removeItem(K_STATE_CACHE);
+  localStorage.removeItem(K_DIRTY);
+  baseProspects = [];
+  appState = { version: 1, updatedAt: "", records: {}, customProspects: [] };
+  remoteStateSha = null;
+  selectedId = null;
   closeSettingsModal();
   showAuth();
 }
@@ -1231,13 +1250,8 @@ function updateRecord(id, patch) {
 }
 
 function getTodayCount() {
-  return Number((appState.dailyCounts && appState.dailyCounts[todayISO()]) || 0);
-}
-
-function bumpTodayCount(delta) {
-  if (!appState.dailyCounts) appState.dailyCounts = {};
-  const d = todayISO();
-  appState.dailyCounts[d] = Math.max(0, Number(appState.dailyCounts[d] || 0) + delta);
+  const today = todayISO();
+  return Object.values(appState.records || {}).filter(r => r && r.contacted && r.contactedDate === today).length;
 }
 
 function buildTemplate(p, varianteIdx) {
@@ -1263,9 +1277,9 @@ function markContacted(id, channelLabel) {
   const rec = getRecord(id);
   const nowStr = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
   const dateStr = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
-  if (!rec.contacted) bumpTodayCount(1);
   updateRecord(id, {
     contacted: true,
+    contactedDate: rec.contactedDate || todayISO(),
     status: rec.status === "pendiente" ? (channelLabel === "Correo" ? "correo_enviado" : "wa_enviado") : rec.status,
     channel: channelLabel || rec.channel || "Manual",
     contactedAt: `${dateStr}, ${nowStr}`
@@ -1278,8 +1292,7 @@ function toggleContacted(id, ev) {
   if (ev) ev.stopPropagation();
   const rec = getRecord(id);
   if (rec.contacted) {
-    bumpTodayCount(-1);
-    updateRecord(id, { contacted: false, status: "pendiente", channel: "", contactedAt: "" });
+    updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "" });
     renderAll();
     toast("Regresado a pendientes");
   } else {
@@ -1326,10 +1339,10 @@ function setFollowStatus(id, status) {
   const rec = getRecord(id);
   const patch = { status, contacted: isDone };
   if (isDone && !rec.contacted) {
-    bumpTodayCount(1);
+    patch.contactedDate = todayISO();
     patch.contactedAt = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
-  } else if (!isDone && rec.contacted) {
-    bumpTodayCount(-1);
+  } else if (!isDone) {
+    patch.contactedDate = "";
   }
   updateRecord(id, patch);
   renderAll();
@@ -1430,8 +1443,8 @@ function renderQueue() {
       ? `<span class="q-badge done">Listo</span>`
       : (p.whatsapp ? `<span class="q-badge wa">WA</span>` : `<span class="q-badge mail">Email</span>`);
     return `
-      <div class="q-item ${isSel ? "selected" : ""} ${rec.contacted ? "is-done" : ""}" onclick="selectProspect('${esc(p.id)}')">
-        <button class="q-check ${rec.contacted ? "done" : ""}" title="${rec.contacted ? "Quitar marca" : "Marcar contactado"}" onclick="toggleContacted('${esc(p.id)}', event)">${rec.contacted ? "✓" : ""}</button>
+      <div class="q-item ${isSel ? "selected" : ""} ${rec.contacted ? "is-done" : ""}" data-pid="${esc(p.id)}" onclick="selectProspect(this.dataset.pid)">
+        <button class="q-check ${rec.contacted ? "done" : ""}" data-pid="${esc(p.id)}" title="${rec.contacted ? "Quitar marca" : "Marcar contactado"}" onclick="toggleContacted(this.dataset.pid, event)">${rec.contacted ? "✓" : ""}</button>
         <div class="q-info">
           <div class="q-name">${esc(p.nombre)}</div>
           <div class="q-sub">${esc(p.zona || "Tijuana")}</div>
@@ -1473,7 +1486,7 @@ function renderDetail() {
         </div>
       </div>
       <div class="confirm-area">
-        <button class="btn btn-confirm ${rec.contacted ? "is-done" : ""}" onclick="toggleContacted('${esc(p.id)}')">
+        <button class="btn btn-confirm ${rec.contacted ? "is-done" : ""}" data-pid="${esc(p.id)}" onclick="toggleContacted(this.dataset.pid)">
           ${rec.contacted ? "✓ Contactado" : "Marcar como contactado"}
         </button>
         ${rec.contacted && rec.contactedAt ? `<span class="confirm-stamp">${esc(rec.channel || "Confirmado")} · ${esc(rec.contactedAt)}</span>` : ``}
@@ -1506,25 +1519,25 @@ function renderDetail() {
       <div class="section-head">
         <h3 class="section-title">Mensaje listo para enviar</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-soft btn-sm" onclick="rotateVariant('${esc(p.id)}')">Cambiar redacción</button>
+          <button class="btn btn-soft btn-sm" data-pid="${esc(p.id)}" onclick="rotateVariant(this.dataset.pid)">Cambiar redacción</button>
           <button class="btn btn-soft btn-sm" onclick="copyText(document.getElementById('msgBox').value, 'Mensaje copiado')">Copiar</button>
         </div>
       </div>
-      <textarea class="msg-editor" id="msgBox" oninput="onMsgEdit('${esc(p.id)}', this.value)">${esc(msg)}</textarea>
+      <textarea class="msg-editor" id="msgBox" data-pid="${esc(p.id)}" oninput="onMsgEdit(this.dataset.pid, this.value)">${esc(msg)}</textarea>
 
       <div class="primary-actions">
         ${p.whatsapp ? `
-          <button class="btn btn-wa" onclick="sendWhatsApp('${esc(p.id)}', true)">Enviar por WhatsApp</button>
-          <button class="btn btn-soft" onclick="sendWhatsApp('${esc(p.id)}', false)">Chat vacío (para video)</button>
+          <button class="btn btn-wa" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, true)">Enviar por WhatsApp</button>
+          <button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, false)">Chat vacío (para video)</button>
         ` : ``}
         ${p.email ? `
-          <button class="btn btn-brand" onclick="sendEmail('${esc(p.id)}')">Enviar por correo</button>
+          <button class="btn btn-brand" data-pid="${esc(p.id)}" onclick="sendEmail(this.dataset.pid)">Enviar por correo</button>
         ` : ``}
       </div>
     </div>
 
     <div class="follow-row">
-      <select class="select-status" onchange="setFollowStatus('${esc(p.id)}', this.value)">
+      <select class="select-status" data-pid="${esc(p.id)}" onchange="setFollowStatus(this.dataset.pid, this.value)">
         <option value="pendiente" ${rec.status === "pendiente" ? "selected" : ""}>Pendiente</option>
         <option value="wa_enviado" ${rec.status === "wa_enviado" ? "selected" : ""}>Enviado por WhatsApp</option>
         <option value="correo_enviado" ${rec.status === "correo_enviado" ? "selected" : ""}>Enviado por correo</option>
@@ -1532,7 +1545,7 @@ function renderDetail() {
         <option value="prueba" ${rec.status === "prueba" ? "selected" : ""}>Aceptó prueba gratis</option>
         <option value="descartado" ${rec.status === "descartado" ? "selected" : ""}>No interesado</option>
       </select>
-      <input type="text" class="note-input" placeholder="Anota qué te dijo o cuándo darle seguimiento..." value="${esc(rec.note || "")}" oninput="saveNote('${esc(p.id)}', this.value)" />
+      <input type="text" class="note-input" data-pid="${esc(p.id)}" placeholder="Anota qué te dijo o cuándo darle seguimiento..." value="${esc(rec.note || "")}" oninput="saveNote(this.dataset.pid, this.value)" />
     </div>
 
     <div class="nav-footer">
@@ -1546,6 +1559,18 @@ function renderAll() {
   renderTopbar();
   renderQueue();
   renderDetail();
+  updateMobileViewClass();
+}
+
+function renderAfterSync() {
+  renderTopbar();
+  renderQueue();
+  const panel = document.getElementById("detailPanel");
+  const active = document.activeElement;
+  const editingDetail = panel && active && panel.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+  if (!editingDetail) {
+    renderDetail();
+  }
   updateMobileViewClass();
 }
 
@@ -1608,13 +1633,14 @@ function applyBulkContacted() {
     if (cb.checked && !rec.contacted) {
       updateRecord(id, {
         contacted: true,
+        contactedDate: rec.contactedDate || "",
         status: channel === "Correo" ? "correo_enviado" : "wa_enviado",
         channel,
         contactedAt: rec.contactedAt || `${dateStr} (previo)`
       });
       changed++;
     } else if (!cb.checked && rec.contacted) {
-      updateRecord(id, { contacted: false, status: "pendiente", channel: "", contactedAt: "" });
+      updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "" });
       changed++;
     }
   });
