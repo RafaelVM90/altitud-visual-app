@@ -374,7 +374,115 @@
   }
   .q-badge.wa { background: #e7f6ec; color: #166534; }
   .q-badge.mail { background: #e8f0fe; color: #1d4ed8; }
+  .q-badge.nowa { background: var(--warn-bg); color: var(--warn); }
   .q-badge.done { background: var(--done-bg); color: var(--done); }
+
+  /* Barra de confirmación post-envío */
+  .confirm-banner {
+    position: sticky;
+    top: 66px;
+    z-index: 30;
+    background: #fffbeb;
+    border-bottom: 2px solid #f59e0b;
+    box-shadow: 0 6px 18px rgba(19, 32, 48, 0.08);
+  }
+  .confirm-banner-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .confirm-banner-text {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .confirm-banner-text small {
+    display: block;
+    font-weight: 400;
+    color: var(--ink-soft);
+    font-size: 13px;
+  }
+  .confirm-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Pestañas de canal dentro de la ficha */
+  .channel-tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--surface-tint);
+    padding: 3px;
+    border-radius: 8px;
+  }
+  .channel-tab {
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .channel-tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(19, 32, 48, 0.08);
+  }
+
+  .subject-row {
+    margin-bottom: 10px;
+  }
+  .subject-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .warn-strip {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 13.5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .nowa-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .nowa-pill button {
+    border: none;
+    background: transparent;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+  }
 
   /* Panel derecho: ficha */
   .detail-panel {
@@ -824,6 +932,8 @@
     </div>
   </header>
 
+  <div id="confirmBanner" class="confirm-banner hidden"></div>
+
   <main class="workspace" id="workspace">
     <aside class="queue-panel">
       <div class="queue-head">
@@ -874,6 +984,28 @@
     </div>
 
     <div style="margin-bottom:16px;">
+      <strong style="font-size:14.5px;">Configuración de correos y demo</strong>
+      <p style="margin:4px 0 10px;font-size:13.5px;color:var(--ink-soft);">
+        Se sincroniza en todos tus dispositivos y se inserta automáticamente en las plantillas de correo.
+      </p>
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="cfgDemoUrl">Link de YouTube del demo (No listado)</label>
+          <input id="cfgDemoUrl" class="text-input" type="url" placeholder="https://youtu.be/..." />
+        </div>
+        <div>
+          <label class="field-label" for="cfgSenderWa">Tu WhatsApp Business</label>
+          <input id="cfgSenderWa" class="text-input" type="tel" placeholder="+52 56 5434 3836" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="btn btn-brand btn-sm" onclick="saveSettingsConfig()">Guardar configuración</button>
+        </div>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+
+    <div style="margin-bottom:16px;">
       <strong style="font-size:14.5px;">Marcar proveedores ya contactados</strong>
       <p style="margin:4px 0 8px;font-size:13.5px;color:var(--ink-soft);">
         Si ya contactaste a algunos antes de instalar esta app, paloméalos aquí y se sincronizan en todos tus dispositivos.
@@ -915,12 +1047,22 @@ const K_TOKEN = "av_gh_token_v1";
 const K_PROSPECTS_CACHE = "av_prospects_cache_v1";
 const K_STATE_CACHE = "av_state_cache_v1";
 const K_DIRTY = "av_state_dirty_v1";
+const DEFAULT_SENDER_WA = "+52 56 5434 3836";
+const DEMO_PLACEHOLDER = "[PEGA AQUI TU LINK DE YOUTUBE EN AJUSTES]";
 
 let baseProspects = [];
-let appState = { version: 1, updatedAt: "", records: {}, customProspects: [], dailyCounts: {} };
+let appState = {
+  version: 1,
+  updatedAt: "",
+  records: {},
+  customProspects: [],
+  settings: { demoUrl: "", senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" }
+};
 let remoteStateSha = null;
 let currentTab = "pendientes";
 let selectedId = null;
+let detailChannel = null; // "wa" | "email" | null (auto)
+let pendingConfirm = null; // { id, channel, nombre, hasEmail }
 let mobileView = "list"; // "list" | "detail"
 let syncTimer = null;
 let pushDebounce = null;
@@ -985,6 +1127,19 @@ function setSyncUI(status, text) {
 }
 
 /* --- Caché local --- */
+function defaultSettings() {
+  return { demoUrl: "", senderWhatsapp: DEFAULT_SENDER_WA, updatedAt: "" };
+}
+
+function getSettings() {
+  const s = appState.settings || {};
+  return {
+    demoUrl: (s.demoUrl || "").trim(),
+    senderWhatsapp: (s.senderWhatsapp || DEFAULT_SENDER_WA).trim() || DEFAULT_SENDER_WA,
+    updatedAt: s.updatedAt || ""
+  };
+}
+
 function loadLocalCache() {
   try { baseProspects = JSON.parse(localStorage.getItem(K_PROSPECTS_CACHE) || "[]"); } catch { baseProspects = []; }
   try {
@@ -995,7 +1150,7 @@ function loadLocalCache() {
         updatedAt: s.updatedAt || "",
         records: s.records || {},
         customProspects: Array.isArray(s.customProspects) ? s.customProspects : [],
-        dailyCounts: s.dailyCounts || {}
+        settings: { ...defaultSettings(), ...(s.settings || {}) }
       };
     }
   } catch {}
@@ -1083,12 +1238,19 @@ function mergeStates(remote, local) {
   for (const p of (r.customProspects || [])) customMap.set(p.id, p);
   for (const p of (l.customProspects || [])) customMap.set(p.id, p);
 
+  const rs = { ...defaultSettings(), ...(r.settings || {}) };
+  const ls = { ...defaultSettings(), ...(l.settings || {}) };
+  const mergedSettings = (ls.updatedAt || "") >= (rs.updatedAt || "")
+    ? { ...rs, ...ls, demoUrl: ls.demoUrl || rs.demoUrl, senderWhatsapp: ls.senderWhatsapp || rs.senderWhatsapp }
+    : { ...ls, ...rs, demoUrl: rs.demoUrl || ls.demoUrl, senderWhatsapp: rs.senderWhatsapp || ls.senderWhatsapp };
+
   const latestTs = [r.updatedAt || "", l.updatedAt || ""].sort().pop() || new Date().toISOString();
   return {
     version: 1,
     updatedAt: latestTs,
     records: mergedRecords,
-    customProspects: Array.from(customMap.values())
+    customProspects: Array.from(customMap.values()),
+    settings: mergedSettings
   };
 }
 
@@ -1214,9 +1376,10 @@ function disconnectDevice() {
   localStorage.removeItem(K_STATE_CACHE);
   localStorage.removeItem(K_DIRTY);
   baseProspects = [];
-  appState = { version: 1, updatedAt: "", records: {}, customProspects: [] };
+  appState = { version: 1, updatedAt: "", records: {}, customProspects: [], settings: defaultSettings() };
   remoteStateSha = null;
   selectedId = null;
+  pendingConfirm = null;
   closeSettingsModal();
   showAuth();
 }
@@ -1229,12 +1392,16 @@ function getProspects() {
 function getRecord(id) {
   return (appState.records && appState.records[id]) || {
     contacted: false,
+    noWhatsapp: false,
     status: "pendiente",
     note: "",
     channel: "",
     contactedAt: "",
     variante: null,
+    emailVariante: null,
     customMsg: "",
+    customEmailSubject: "",
+    customEmailBody: "",
     updatedAt: ""
   };
 }
@@ -1254,23 +1421,125 @@ function getTodayCount() {
   return Object.values(appState.records || {}).filter(r => r && r.contacted && r.contactedDate === today).length;
 }
 
-function buildTemplate(p, varianteIdx) {
+function buildWaTemplate(p, varianteIdx) {
   const c = p.contacto || `equipo de ${p.nombre}`;
   const zona = p.zona || "Tijuana";
   const templates = [
-    `Hola ${c}, buenos dias. Ando probando este formato de video corto para propiedades en Tijuana (sobrevuelo aereo + virtual staging usando las fotos que ya tienen, tambien sale en ingles). Si les late, les puedo hacer uno de prueba gratis con alguna casa o depa que traigan ahorita, sin compromiso, a mi me sirve para seguir afinandolo y armar portafolio. Saludos`,
-    `Buenos dias ${c}, les comparto una muestra rapida de un formato de video que estoy haciendo para propiedades en ${zona} (toma aerea de ubicacion + espacios amueblados virtualmente, sin necesidad de ir al lugar). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso para seguir armando portafolio. Como ven?`,
-    `Hola ${c}, les mando un ejemplo corto de videos para redes y WhatsApp que estoy armando para inmobiliarias en Tijuana (ubicacion aerea + virtual staging a partir de sus mismas fotos, en espanol o ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato, si tienen alguna propiedad donde les sirva me avisan y lo armamos. Saludos`,
-    `Buenos dias ${c}, estoy armando videos cortos con vista aerea y virtual staging para casas y departamentos en Tijuana (sin tener que visitar la propiedad). Les paso este demo rapido; si les sirve para alguna propiedad que traigan ahorita, les puedo hacer el primero gratis sin compromiso para seguir afinando el formato y armar portafolio. Saludos`
+    `Buenos dias ${c}, les comparto un demo rapido de un formato de video que estoy armando para propiedades en Tijuana (sobrevuelo aereo de la ubicacion + virtual staging con las fotos que ya tienen, tambien en ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato y armar portafolio. Si traen alguna propiedad donde les sirva, me avisan y lo armamos. Saludos`,
+    `Hola ${c}, buenos dias. Estoy probando este formato de video corto para casas y depas en ${zona} (toma aerea + espacios amueblados virtualmente, sin tener que ir al lugar). Si les late, les puedo hacer uno gratis con alguna propiedad que traigan ahorita, sin compromiso, a mi me sirve para seguir armando portafolio. Como ven?`,
+    `Buenos dias ${c}, les paso una muestra de videos cortos para redes y WhatsApp que estoy haciendo para inmobiliarias en Tijuana (ubicacion aerea + virtual staging usando sus mismas fotos, en espanol o ingles). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso. Saludos`,
+    `Hola ${c}, ando armando videos cortos con vista aerea y virtual staging para propiedades en Tijuana sin necesidad de visitar el lugar. Les dejo este ejemplo rapido; si tienen alguna casa o depa donde les sirva probarlo, les hago el primero gratis sin compromiso para seguir afinando el formato. Saludos`
   ];
   return templates[(varianteIdx || 0) % templates.length];
 }
 
-function getMessage(p) {
+function buildEmailTemplate(p, varianteIdx) {
+  const c = p.contacto || `equipo de ${p.nombre}`;
+  const zona = p.zona || "Tijuana";
+  const cfg = getSettings();
+  const demoLine = cfg.demoUrl || DEMO_PLACEHOLDER;
+  const wa = cfg.senderWhatsapp || DEFAULT_SENDER_WA;
+  const templates = [
+    {
+      subject: `Demo de video para propiedades en ${zona}`,
+      body: `Buenos dias ${c},\n\nEstoy armando videos cortos para propiedades en Tijuana usando solo las fotos que ya tienen (sobrevuelo aereo de la ubicacion + virtual staging, en espanol o ingles, sin necesidad de ir al lugar).\n\nLes dejo un ejemplo de 40 segundos para que vean como queda:\n${demoLine}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna propiedad donde les sirva probarlo, respondanme por aqui o mandenme mensaje por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+    },
+    {
+      subject: `Video de prueba gratis para una propiedad de ${p.nombre}`,
+      body: `Hola ${c}, buenos dias.\n\nLes comparto un ejemplo corto de un formato de video que estoy haciendo para inmobiliarias en ${zona}: toma aerea de la ubicacion y espacios amueblados virtualmente a partir de las mismas fotos que ya publican (en espanol o ingles).\n\nAqui pueden ver el demo de 40 segundos:\n${demoLine}\n\nSi quieren probarlo con alguna casa o depa que tengan ahorita en venta o renta, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+    }
+  ];
+  return templates[(varianteIdx || 0) % templates.length];
+}
+
+function getWaMessage(p) {
   const rec = getRecord(p.id);
   if (rec.customMsg) return rec.customMsg;
   const idx = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
-  return buildTemplate(p, idx);
+  return buildWaTemplate(p, idx);
+}
+
+function getEmailContent(p) {
+  const rec = getRecord(p.id);
+  const idx = rec.emailVariante !== null && rec.emailVariante !== undefined ? rec.emailVariante : ((p.variante || 0) % 2);
+  const base = buildEmailTemplate(p, idx);
+  return {
+    subject: rec.customEmailSubject || base.subject,
+    body: rec.customEmailBody || base.body
+  };
+}
+
+function resolveDetailChannel(p, rec) {
+  const hasUsableWa = Boolean(p.whatsapp) && !rec.noWhatsapp;
+  if (detailChannel === "wa" && p.whatsapp) return "wa";
+  if (detailChannel === "email" && p.email) return "email";
+  if (hasUsableWa) return "wa";
+  if (p.email) return "email";
+  return "wa";
+}
+
+function setDetailChannel(ch) {
+  detailChannel = ch;
+  renderDetail();
+}
+
+function renderConfirmBanner() {
+  const box = document.getElementById("confirmBanner");
+  if (!box) return;
+  if (!pendingConfirm) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  const { channel, nombre } = pendingConfirm;
+  const isWa = channel === "WhatsApp";
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="confirm-banner-inner">
+      <div class="confirm-banner-text">
+        ¿Sí pudiste enviar el ${isWa ? "WhatsApp" : "correo"} a ${esc(nombre)}?
+        <small>No se ha marcado como contactado todavía para evitar falsos positivos.</small>
+      </div>
+      <div class="confirm-banner-actions">
+        <button class="btn ${isWa ? "btn-wa" : "btn-brand"} btn-sm" onclick="confirmPendingSent()">✓ Sí se envió</button>
+        ${isWa ? `<button class="btn btn-danger btn-sm" onclick="markPendingNoWhatsapp()">No tiene WhatsApp</button>` : ``}
+        <button class="btn btn-soft btn-sm" onclick="dismissPendingConfirm()">Cancelar</button>
+      </div>
+    </div>
+  `;
+}
+
+function confirmPendingSent() {
+  if (!pendingConfirm) return;
+  const { id, channel } = pendingConfirm;
+  pendingConfirm = null;
+  renderConfirmBanner();
+  markContacted(id, channel);
+}
+
+function markPendingNoWhatsapp() {
+  if (!pendingConfirm) return;
+  const { id, hasEmail } = pendingConfirm;
+  pendingConfirm = null;
+  renderConfirmBanner();
+  updateRecord(id, { noWhatsapp: true });
+  detailChannel = hasEmail ? "email" : "wa";
+  renderAll();
+  toast(hasEmail ? "Marcado sin WhatsApp · listo para enviar por correo" : "Marcado sin WhatsApp (sigue pendiente)");
+}
+
+function dismissPendingConfirm() {
+  pendingConfirm = null;
+  renderConfirmBanner();
+  toast("Sigue pendiente");
+}
+
+function setNoWhatsapp(id, flag) {
+  const p = getProspects().find(x => x.id === id);
+  updateRecord(id, { noWhatsapp: Boolean(flag) });
+  detailChannel = flag && p && p.email ? "email" : "wa";
+  renderAll();
+  toast(flag ? "Marcado sin WhatsApp" : "WhatsApp restaurado");
 }
 
 function markContacted(id, channelLabel) {
@@ -1303,35 +1572,59 @@ function toggleContacted(id, ev) {
 function sendWhatsApp(id, withText) {
   const p = getProspects().find(x => x.id === id);
   if (!p || !p.whatsapp) return;
-  const msg = getMessage(p);
+  const msg = getWaMessage(p);
   const url = withText
     ? `https://wa.me/${encodeURIComponent(p.whatsapp)}?text=${encodeURIComponent(msg)}`
     : `https://wa.me/${encodeURIComponent(p.whatsapp)}`;
+  pendingConfirm = { id: p.id, channel: "WhatsApp", nombre: p.nombre, hasEmail: Boolean(p.email) };
+  renderConfirmBanner();
   window.open(url, "_blank", "noopener");
-  markContacted(id, "WhatsApp");
 }
 
 function sendEmail(id) {
   const p = getProspects().find(x => x.id === id);
   if (!p || !p.email) return;
-  const subject = `Video de prueba gratis para una propiedad de ${p.nombre}`;
-  const body = getMessage(p) + "\n\nSi les interesa ver un demo rapido de 40 segundos, respondanme por aqui o por WhatsApp y se los mando directo.";
-  window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  markContacted(id, "Correo");
+  const mail = getEmailContent(p);
+  if (mail.body.includes(DEMO_PLACEHOLDER)) {
+    toast("Primero pega tu link de YouTube en Ajustes");
+    openSettingsModal("cfgDemoUrl");
+    return;
+  }
+  pendingConfirm = { id: p.id, channel: "Correo", nombre: p.nombre, hasEmail: true };
+  renderConfirmBanner();
+  window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
 }
 
-function rotateVariant(id) {
+function rotateWaVariant(id) {
   const p = getProspects().find(x => x.id === id);
   const rec = getRecord(id);
   const current = rec.variante !== null && rec.variante !== undefined ? rec.variante : (p.variante || 0);
   const next = (current + 1) % 4;
   updateRecord(id, { variante: next, customMsg: "" });
   renderDetail();
-  toast(`Versión ${next + 1} de 4`);
+  toast(`WhatsApp · versión ${next + 1} de 4`);
+}
+
+function rotateEmailVariant(id) {
+  const p = getProspects().find(x => x.id === id);
+  const rec = getRecord(id);
+  const current = rec.emailVariante !== null && rec.emailVariante !== undefined ? rec.emailVariante : ((p.variante || 0) % 2);
+  const next = (current + 1) % 2;
+  updateRecord(id, { emailVariante: next, customEmailSubject: "", customEmailBody: "" });
+  renderDetail();
+  toast(`Correo · versión ${next + 1} de 2`);
 }
 
 function onMsgEdit(id, val) {
   updateRecord(id, { customMsg: val });
+}
+
+function onEmailSubjectEdit(id, val) {
+  updateRecord(id, { customEmailSubject: val });
+}
+
+function onEmailBodyEdit(id, val) {
+  updateRecord(id, { customEmailBody: val });
 }
 
 function setFollowStatus(id, status) {
@@ -1360,6 +1653,7 @@ function goNextPending() {
     const cand = all[(idx + offset) % all.length];
     if (!getRecord(cand.id).contacted) {
       selectedId = cand.id;
+      detailChannel = null;
       mobileView = "detail";
       renderAll();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1378,6 +1672,7 @@ function setTab(tab) {
 
 function selectProspect(id) {
   selectedId = id;
+  detailChannel = null;
   mobileView = "detail";
   renderAll();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1441,7 +1736,9 @@ function renderQueue() {
     const isSel = p.id === selectedId;
     const badge = rec.contacted
       ? `<span class="q-badge done">Listo</span>`
-      : (p.whatsapp ? `<span class="q-badge wa">WA</span>` : `<span class="q-badge mail">Email</span>`);
+      : (p.whatsapp && !rec.noWhatsapp
+          ? `<span class="q-badge wa">WA</span>`
+          : (p.email ? `<span class="q-badge mail">Email</span>` : `<span class="q-badge nowa">Sin WA</span>`));
     return `
       <div class="q-item ${isSel ? "selected" : ""} ${rec.contacted ? "is-done" : ""}" data-pid="${esc(p.id)}" onclick="selectProspect(this.dataset.pid)">
         <button class="q-check ${rec.contacted ? "done" : ""}" data-pid="${esc(p.id)}" title="${rec.contacted ? "Quitar marca" : "Marcar contactado"}" onclick="toggleContacted(this.dataset.pid, event)">${rec.contacted ? "✓" : ""}</button>
@@ -1465,7 +1762,10 @@ function renderDetail() {
   }
   selectedId = p.id;
   const rec = getRecord(p.id);
-  const msg = getMessage(p);
+  const waMsg = getWaMessage(p);
+  const mail = getEmailContent(p);
+  const cfg = getSettings();
+  const activeCh = resolveDetailChannel(p, rec);
   const webHref = safeUrl(p.web);
   const props = Array.isArray(p.propiedades) ? p.propiedades : [];
 
@@ -1480,7 +1780,11 @@ function renderDetail() {
         <h2 class="contact-name">${esc(p.nombre)}</h2>
         <div class="contact-meta">
           <span>${esc(p.zona || "Tijuana")}</span>
-          ${p.whatsapp ? `<span>+${esc(p.whatsapp)}</span>` : `<span>Sin WhatsApp público</span>`}
+          ${p.whatsapp
+            ? (rec.noWhatsapp
+                ? `<span class="nowa-pill">Sin WhatsApp (+${esc(p.whatsapp)}) <button data-pid="${esc(p.id)}" onclick="setNoWhatsapp(this.dataset.pid, false)">Restaurar</button></span>`
+                : `<span>+${esc(p.whatsapp)}</span>`)
+            : `<span>Sin WhatsApp público</span>`}
           ${p.email ? `<span>${esc(p.email)}</span>` : ``}
           ${webHref ? `<a href="${esc(webHref)}" target="_blank" rel="noopener">Abrir sitio</a>` : ``}
         </div>
@@ -1517,23 +1821,51 @@ function renderDetail() {
 
     <div class="section">
       <div class="section-head">
-        <h3 class="section-title">Mensaje listo para enviar</h3>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h3 class="section-title">Mensaje</h3>
+          <div class="channel-tabs">
+            ${p.whatsapp ? `<button class="channel-tab ${activeCh === "wa" ? "active" : ""}" onclick="setDetailChannel('wa')">WhatsApp${rec.noWhatsapp ? " (sin WA)" : ""}</button>` : ``}
+            ${p.email ? `<button class="channel-tab ${activeCh === "email" ? "active" : ""}" onclick="setDetailChannel('email')">Correo</button>` : ``}
+          </div>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-soft btn-sm" data-pid="${esc(p.id)}" onclick="rotateVariant(this.dataset.pid)">Cambiar redacción</button>
-          <button class="btn btn-soft btn-sm" onclick="copyText(document.getElementById('msgBox').value, 'Mensaje copiado')">Copiar</button>
+          ${activeCh === "wa" ? `
+            <button class="btn btn-soft btn-sm" data-pid="${esc(p.id)}" onclick="rotateWaVariant(this.dataset.pid)">Cambiar redacción</button>
+            <button class="btn btn-soft btn-sm" onclick="copyText(document.getElementById('msgBox').value, 'Mensaje copiado')">Copiar</button>
+          ` : `
+            <button class="btn btn-soft btn-sm" data-pid="${esc(p.id)}" onclick="rotateEmailVariant(this.dataset.pid)">Cambiar redacción</button>
+            <button class="btn btn-soft btn-sm" onclick="copyText(document.getElementById('emailBodyBox').value, 'Correo copiado')">Copiar</button>
+          `}
         </div>
       </div>
-      <textarea class="msg-editor" id="msgBox" data-pid="${esc(p.id)}" oninput="onMsgEdit(this.dataset.pid, this.value)">${esc(msg)}</textarea>
 
-      <div class="primary-actions">
-        ${p.whatsapp ? `
-          <button class="btn btn-wa" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, true)">Enviar por WhatsApp</button>
-          <button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, false)">Chat vacío (para video)</button>
+      ${activeCh === "wa" ? `
+        <textarea class="msg-editor" id="msgBox" data-pid="${esc(p.id)}" oninput="onMsgEdit(this.dataset.pid, this.value)">${esc(waMsg)}</textarea>
+        <div class="primary-actions">
+          ${p.whatsapp ? `
+            <button class="btn btn-wa" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, true)">Enviar por WhatsApp</button>
+            <button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="sendWhatsApp(this.dataset.pid, false)">Chat vacío (para video)</button>
+            ${!rec.noWhatsapp ? `<button class="btn btn-soft" data-pid="${esc(p.id)}" onclick="setNoWhatsapp(this.dataset.pid, true)">No tiene WA</button>` : ``}
+          ` : ``}
+          ${p.email ? `<button class="btn btn-brand" onclick="setDetailChannel('email')">Ver plantilla de correo</button>` : ``}
+        </div>
+      ` : `
+        ${!cfg.demoUrl ? `
+          <div class="warn-strip">
+            <span>Falta pegar tu link de <strong>YouTube No Listado</strong> para que salga en los correos.</span>
+            <button class="btn btn-brand btn-sm" onclick="openSettingsModal('cfgDemoUrl')">Poner link</button>
+          </div>
         ` : ``}
-        ${p.email ? `
-          <button class="btn btn-brand" data-pid="${esc(p.id)}" onclick="sendEmail(this.dataset.pid)">Enviar por correo</button>
-        ` : ``}
-      </div>
+        <div class="subject-row">
+          <label class="subject-label" for="emailSubjectBox">Asunto</label>
+          <input class="text-input" id="emailSubjectBox" data-pid="${esc(p.id)}" value="${esc(mail.subject)}" oninput="onEmailSubjectEdit(this.dataset.pid, this.value)" />
+        </div>
+        <textarea class="msg-editor" style="min-height:210px;" id="emailBodyBox" data-pid="${esc(p.id)}" oninput="onEmailBodyEdit(this.dataset.pid, this.value)">${esc(mail.body)}</textarea>
+        <div class="primary-actions">
+          ${p.email ? `<button class="btn btn-brand" style="padding:13px 20px;font-size:15.5px;min-height:46px;" data-pid="${esc(p.id)}" onclick="sendEmail(this.dataset.pid)">Enviar por correo</button>` : ``}
+          <button class="btn btn-soft" onclick="copyText(document.getElementById('emailSubjectBox').value + '\n\n' + document.getElementById('emailBodyBox').value, 'Asunto y correo copiados')">Copiar todo</button>
+        </div>
+      `}
     </div>
 
     <div class="follow-row">
@@ -1557,6 +1889,7 @@ function renderDetail() {
 
 function renderAll() {
   renderTopbar();
+  renderConfirmBanner();
   renderQueue();
   renderDetail();
   updateMobileViewClass();
@@ -1602,7 +1935,13 @@ function saveNewContact() {
   toast("Contacto agregado y sincronizando");
 }
 
-function openSettingsModal() {
+function openSettingsModal(focusId) {
+  const cfg = getSettings();
+  const demoInput = document.getElementById("cfgDemoUrl");
+  const waInput = document.getElementById("cfgSenderWa");
+  if (demoInput) demoInput.value = cfg.demoUrl || "";
+  if (waInput) waInput.value = cfg.senderWhatsapp || DEFAULT_SENDER_WA;
+
   const box = document.getElementById("bulkList");
   const all = getProspects();
   box.innerHTML = all.map(p => {
@@ -1618,6 +1957,27 @@ function openSettingsModal() {
     `;
   }).join("");
   document.getElementById("settingsModal").classList.add("open");
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el) setTimeout(() => el.focus(), 60);
+  }
+}
+
+function saveSettingsConfig() {
+  const rawUrl = (document.getElementById("cfgDemoUrl").value || "").trim();
+  if (rawUrl && !safeUrl(rawUrl)) {
+    toast("El link del demo debe empezar con https://");
+    return;
+  }
+  const wa = (document.getElementById("cfgSenderWa").value || "").trim() || DEFAULT_SENDER_WA;
+  appState.settings = {
+    demoUrl: rawUrl,
+    senderWhatsapp: wa,
+    updatedAt: new Date().toISOString()
+  };
+  schedulePush();
+  renderDetail();
+  toast("Configuración guardada y sincronizando");
 }
 
 function closeSettingsModal() { document.getElementById("settingsModal").classList.remove("open"); }
