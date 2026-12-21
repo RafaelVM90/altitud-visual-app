@@ -1022,7 +1022,7 @@
         </div>
         <div>
           <label class="field-label" for="cfgSenderWa">Tu WhatsApp Business</label>
-          <input id="cfgSenderWa" class="text-input" type="tel" placeholder="+52 56 5434 3836" />
+          <input id="cfgSenderWa" class="text-input" type="tel" placeholder="+52 56 5434 3826" />
         </div>
         <div>
           <label class="field-label" for="cfgSenderEmail">Tu correo de envío (Altitud Visual)</label>
@@ -1079,7 +1079,7 @@ const K_TOKEN = "av_gh_token_v1";
 const K_PROSPECTS_CACHE = "av_prospects_cache_v1";
 const K_STATE_CACHE = "av_state_cache_v1";
 const K_DIRTY = "av_state_dirty_v1";
-const DEFAULT_SENDER_WA = "+52 56 5434 3836";
+const DEFAULT_SENDER_WA = "+52 56 5434 3826";
 const DEFAULT_SENDER_EMAIL = "altitudvisual.mx@gmail.com";
 const DEFAULT_DEMO_RES = "https://youtube.com/shorts/8fYmlsH4BnA";
 const DEFAULT_DEMO_IND = "https://youtu.be/7IB1V4Nro4M";
@@ -1483,18 +1483,18 @@ function buildWaTemplate(p, varianteIdx, mode) {
   const zona = p.zona || "Tijuana";
   const byMode = {
     residencial: [
-      `Buenos dias ${c}, les comparto un demo rapido de un formato de video que estoy armando para casas y depas en Tijuana (sobrevuelo aereo de la ubicacion + virtual staging con las fotos que ya tienen, tambien en ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato y armar portafolio. Si traen alguna propiedad donde les sirva, me avisan y lo armamos. Saludos`,
-      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para casas y depas en ${zona} (toma aerea + espacios amueblados virtualmente, sin tener que ir al lugar). Si les late, les puedo hacer uno gratis con alguna propiedad que traigan ahorita, sin compromiso, a mi me sirve para seguir armando portafolio. Como ven?`,
-      `Buenos dias ${c}, les paso una muestra de videos cortos para redes y WhatsApp que estoy haciendo para inmobiliarias en Tijuana (ubicacion aerea + virtual staging usando sus mismas fotos, en espanol o ingles). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso. Saludos`,
-      `Hola ${c}, ando armando videos cortos con vista aerea y virtual staging para propiedades en Tijuana sin necesidad de visitar el lugar. Les dejo este ejemplo rapido; si tienen alguna casa o depa donde les sirva probarlo, les hago el primero gratis sin compromiso para seguir afinando el formato. Saludos`
+      `Buenos dias ${c}, les comparto un demo rapido de un formato de video que estoy armando para casas y depas vacios en Tijuana (amueblado virtual / virtual staging, ficha tecnica y voz con las fotos que ya tienen, tambien en ingles). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para afinar el formato y armar portafolio. Si traen alguna propiedad donde les sirva, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para casas y depas en ${zona} (espacios vacios amueblados virtualmente, ficha tecnica y voz, sin tener que ir al lugar). Si les late, les puedo hacer uno gratis con alguna propiedad que traigan ahorita, sin compromiso, a mi me sirve para seguir armando portafolio. Como ven?`,
+      `Buenos dias ${c}, les paso una muestra de videos cortos para redes y WhatsApp que estoy haciendo para inmobiliarias en Tijuana (virtual staging, ficha tecnica y voz usando sus mismas fotos, en espanol o ingles). Si quieren probarlo con una propiedad real que tengan en venta o renta, les armo el primero gratis y sin compromiso. Saludos`,
+      `Hola ${c}, ando armando videos cortos con amueblado virtual y voz para propiedades vacias en Tijuana sin necesidad de visitar el lugar. Les dejo este ejemplo rapido; si tienen alguna casa o depa donde les sirva probarlo, les hago el primero gratis sin compromiso para seguir afinando el formato. Saludos`
     ],
     industrial: [
-      `Buenos dias ${c}, les comparto este demo de video aereo 3D que arme para naves y parques industriales en Tijuana (ubicacion con garitas/accesos, ficha tecnica en pantalla y visualizacion de la nave ya operando, en espanol o ingles, sin necesidad de ir al lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio. Si traen alguna nave o terreno donde les sirva, me avisan y lo armamos. Saludos`,
-      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para propiedades industriales en Tijuana (sobrevuelo 3D + visualizacion de interiores vacios ya equipados a partir de las fotos y datos que ya tienen, en espanol o ingles). Si quieren probarlo con alguna nave o parque que traigan disponible, les hago el primero gratis sin compromiso. Como ven?`
+      `Buenos dias ${c}, les comparto este demo de video que arme para naves y parques industriales en Tijuana (ficha tecnica en pantalla, voz y visualizacion de la nave ya operando con racks y andenes, en espanol o ingles, sin necesidad de ir al lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio. Si traen alguna nave donde les sirva, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Estoy probando este formato de video corto para propiedades industriales en Tijuana (ficha tecnica + visualizacion de interiores vacios ya equipados a partir de las fotos y datos que ya tienen, en espanol o ingles). Si quieren probarlo con alguna nave o parque que traigan disponible, les hago el primero gratis sin compromiso. Como ven?`
     ],
     ambos: [
-      `Buenos dias ${c}, les comparto dos demos cortos de un formato de video que estoy armando para inmobiliarias en Tijuana, uno residencial y uno industrial (sobrevuelo aereo 3D + virtual staging con las fotos que ya tienen, en espanol o ingles, sin visitar el lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio; si traen alguna casa, depa o nave donde les sirva probarlo, me avisan y lo armamos. Saludos`,
-      `Hola ${c}, buenos dias. Como veo que manejan tanto residencial como industrial/comercial, les paso estos dos ejemplos rapidos (toma aerea de ubicacion + espacios visualizados virtualmente a partir de sus mismas fotos, en espanol o ingles). Si quieren probarlo con alguna propiedad real que traigan ahorita, les hago el primero gratis y sin compromiso. Como ven?`
+      `Buenos dias ${c}, les comparto dos demos cortos de un formato de video que estoy armando para inmobiliarias en Tijuana, uno residencial y uno industrial (virtual staging, ficha tecnica y voz con las fotos que ya tienen, en espanol o ingles, sin visitar el lugar). Ahorita estoy haciendo algunos de prueba gratis sin compromiso para armar portafolio; si traen alguna casa, depa o nave donde les sirva probarlo, me avisan y lo armamos. Saludos`,
+      `Hola ${c}, buenos dias. Como veo que manejan tanto residencial como industrial/comercial, les paso estos dos ejemplos rapidos (espacios vacios visualizados virtualmente, ficha tecnica y voz a partir de sus mismas fotos, en espanol o ingles). Si quieren probarlo con alguna propiedad real que traigan ahorita, les hago el primero gratis y sin compromiso. Como ven?`
     ]
   };
   const list = byMode[mode] || byMode.residencial;
@@ -1524,32 +1524,32 @@ function buildEmailTemplate(p, varianteIdx, mode) {
   const byMode = {
     residencial: [
       {
-        subject: `Demo de video para propiedades en ${zona}`,
-        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para casas y departamentos en Tijuana usando solo las fotos que ya tienen (sobrevuelo aereo de la ubicacion + virtual staging, en espanol o ingles, sin necesidad de ir al lugar).\n\nLes dejo un ejemplo de 40 segundos para que vean como queda:\n${demoRes}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna propiedad donde les sirva probarlo, respondanme por aqui o mandenme mensaje por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        subject: `Demo de video con virtual staging para propiedades en ${zona}`,
+        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para casas y departamentos vacios en Tijuana usando solo las fotos que ya tienen (amueblado virtual / virtual staging, ficha tecnica y voz en espanol o ingles, sin necesidad de ir al lugar).\n\nAqui pueden ver el antes/despues y los demos:\nhttps://rafaelvm90.github.io/altitud-visual/\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna propiedad donde les sirva probarlo, respondanme por aqui o mandenme mensaje por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       },
       {
         subject: `Video de prueba gratis para una propiedad de ${p.nombre}`,
-        body: `Hola ${c}, buenos dias.\n\nLes comparto un ejemplo corto de un formato de video que estoy haciendo para inmobiliarias en ${zona}: toma aerea de la ubicacion y espacios amueblados virtualmente a partir de las mismas fotos que ya publican (en espanol o ingles).\n\nAqui pueden ver el demo de 40 segundos:\n${demoRes}\n\nSi quieren probarlo con alguna casa o depa que tengan ahorita en venta o renta, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        body: `Hola ${c}, buenos dias.\n\nLes comparto un ejemplo corto de un formato de video que estoy haciendo para inmobiliarias en ${zona}: espacios vacios amueblados virtualmente, ficha tecnica y voz a partir de las mismas fotos que ya publican (en espanol o ingles).\n\nAqui pueden ver los demos y comparativos:\nhttps://rafaelvm90.github.io/altitud-visual/\n\nSi quieren probarlo con alguna casa o depa que tengan ahorita en venta o renta, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       }
     ],
     industrial: [
       {
-        subject: `Demo de video aereo 3D para naves y parques industriales en Tijuana`,
-        body: `Buenos dias ${c},\n\nEstoy produciendo videos cortos de presentacion para naves, terrenos y parques industriales en Tijuana (sobrevuelo aereo 3D con ubicacion y accesos clave + visualizacion del espacio ya operando, en espanol o ingles, sin necesidad de visitar la propiedad).\n\nLes dejo un demo de 45 segundos que arme sobre una nave en Otay:\n${demoInd}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna nave o propiedad industrial donde les sirva presentarla mejor a clientes en Mexico o EE.UU., respondanme por aqui o por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        subject: `Demo de video para naves y parques industriales en Tijuana`,
+        body: `Buenos dias ${c},\n\nEstoy produciendo videos cortos de presentacion para naves y parques industriales en Tijuana (ficha tecnica en pantalla, voz y visualizacion del espacio vacio ya operando con racks y andenes, en espanol o ingles, sin necesidad de visitar la propiedad).\n\nAqui pueden ver el antes/despues y el demo industrial:\nhttps://rafaelvm90.github.io/altitud-visual/\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna nave o propiedad industrial donde les sirva presentarla mejor a clientes en Mexico o EE.UU., respondanme por aqui o por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       },
       {
         subject: `Video de prueba gratis para una propiedad industrial de ${p.nombre}`,
-        body: `Hola ${c}, buenos dias.\n\nLes comparto un formato de video que estoy armando para brokers y comercializadores industriales en Tijuana: mapa aereo 3D con puntos de referencia (garitas, corredores, accesos), ficha tecnica en pantalla y visualizacion de interiores vacios ya equipados, todo a partir de las fotos y datos que ya tienen (en espanol o ingles).\n\nAqui pueden ver el demo:\n${demoInd}\n\nSi quieren probarlo con alguna nave o terreno que tengan disponible ahorita, les armo el primero gratis y sin compromiso. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        body: `Hola ${c}, buenos dias.\n\nLes comparto un formato de video que estoy armando para brokers y comercializadores industriales en Tijuana: ficha tecnica en pantalla, voz y visualizacion de interiores vacios ya equipados, a partir de las fotos y datos que ya tienen (en espanol o ingles).\n\nAqui pueden ver los demos:\nhttps://rafaelvm90.github.io/altitud-visual/\n\nSi quieren probarlo con alguna nave disponible ahorita, les armo el primero gratis y sin compromiso. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       }
     ],
     ambos: [
       {
-        subject: `Demos de video para propiedades residenciales e industriales · ${p.nombre}`,
-        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para propiedades en Tijuana usando solo las fotos y datos que ya tienen (sobrevuelo aereo 3D de ubicacion + virtual staging, en espanol o ingles, sin necesidad de visitar el lugar).\n\nComo se que manejan tanto residencial como industrial/comercial, les dejo una muestra de cada formato (40 a 45 segundos):\n\nDemo residencial (casas y depas):\n${demoRes}\n\nDemo industrial (naves y parques):\n${demoInd}\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna casa, depa o nave donde les sirva probarlo, respondanme por aqui o por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        subject: `Demos de video con virtual staging (residencial e industrial) · ${p.nombre}`,
+        body: `Buenos dias ${c},\n\nEstoy armando videos cortos para propiedades vacias en Tijuana usando solo las fotos y datos que ya tienen (amueblado virtual / virtual staging, ficha tecnica y voz en espanol o ingles, sin necesidad de visitar el lugar).\n\nComo se que manejan tanto residencial como industrial/comercial, les dejo la pagina con ejemplos de antes/despues y ambos demos:\nhttps://rafaelvm90.github.io/altitud-visual/\n\nAhorita estoy haciendo algunos de prueba gratis y sin compromiso para seguir afinando el formato y armar portafolio. Si traen alguna casa, depa o nave donde les sirva probarlo, respondanme por aqui o por WhatsApp al ${wa} y lo armamos.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       },
       {
         subject: `Video de prueba gratis (residencial o industrial) para ${p.nombre}`,
-        body: `Hola ${c}, buenos dias.\n\nLes comparto dos ejemplos cortos de un formato de video que estoy haciendo para inmobiliarias en Tijuana (toma aerea de ubicacion + espacios visualizados virtualmente a partir de sus mismas fotos, en espanol o ingles):\n\nEjemplo residencial:\n${demoRes}\n\nEjemplo industrial:\n${demoInd}\n\nSi quieren probarlo con alguna propiedad real que traigan ahorita, ya sea casa, departamento o nave industrial, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
+        body: `Hola ${c}, buenos dias.\n\nLes comparto ejemplos de un formato de video que estoy haciendo para inmobiliarias en Tijuana (espacios vacios visualizados virtualmente, ficha tecnica y voz a partir de sus mismas fotos, en espanol o ingles):\n\nhttps://rafaelvm90.github.io/altitud-visual/\n\nSi quieren probarlo con alguna propiedad real que traigan ahorita, ya sea casa, departamento o nave industrial, les hago el primero gratis y sin compromiso para seguir armando portafolio. Pueden responderme a este correo o escribirme por WhatsApp al ${wa}.\n\nSaludos,\nRafael · Altitud Visual\nWhatsApp: ${wa}`
       }
     ]
   };
