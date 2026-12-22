@@ -485,6 +485,9 @@
     justify-content: space-between;
     gap: 8px;
   }
+  .sent-ic { display: inline-block; width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; }
+  .sent-ic.wa { color: #25D366; }
+  .sent-ic.mail { color: #E2B857; }
   .nowa-pill {
     display: inline-flex;
     align-items: center;
@@ -1663,12 +1666,25 @@ function setNoWhatsapp(id, flag) {
   toast(flag ? "Marcado sin WhatsApp" : "WhatsApp restaurado");
 }
 
+const ICON_WA = `<svg class="sent-ic wa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="WhatsApp enviado"><title>WhatsApp enviado</title><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3L3 21z"/><path d="M9 8.5c-.5 3 3.500 7 6.500 6.500l.800-1.500-2.300-1.100-.900 1c-1.200-.500-2-1.300-2.500-2.500l1-.900L10.500 7.700z" fill="currentColor" stroke="none"/></svg>`;
+const ICON_MAIL = `<svg class="sent-ic mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Correo enviado"><title>Correo enviado</title><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+
+// Sale del historial, no de "contacted": los seguimientos regresan a Pendientes y conservan su icono.
+function sentIcons(rec) {
+  const ch = rec.channel || "";
+  const wa = rec.waSent || rec.status === "wa_enviado" || ch.includes("WhatsApp");
+  const mail = rec.mailSent || rec.emailSentAt || rec.status === "correo_enviado" || ch.includes("Correo");
+  return (wa ? ICON_WA : "") + (mail ? ICON_MAIL : "");
+}
+
 function markContacted(id, channelLabel) {
   const rec = getRecord(id);
   const nowStr = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
   const dateStr = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
   updateRecord(id, {
     contacted: true,
+    ...(channelLabel === "WhatsApp" ? { waSent: true } : {}),
+    ...(channelLabel === "Correo" ? { mailSent: true } : {}),
     contactedDate: rec.contactedDate || todayISO(),
     status: rec.status === "pendiente" ? (channelLabel === "Correo" ? "correo_enviado" : "wa_enviado") : rec.status,
     channel: channelLabel || rec.channel || "Manual",
@@ -1682,7 +1698,7 @@ function toggleContacted(id, ev) {
   if (ev) ev.stopPropagation();
   const rec = getRecord(id);
   if (rec.contacted) {
-    updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "" });
+    updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "", waSent: false, mailSent: false });
     renderAll();
     toast("Regresado a pendientes");
   } else {
@@ -1918,7 +1934,7 @@ function renderQueue() {
       <div class="q-item ${isSel ? "selected" : ""} ${rec.contacted ? "is-done" : ""}" data-pid="${esc(p.id)}" onclick="selectProspect(this.dataset.pid)">
         <button class="q-check ${rec.contacted ? "done" : ""}" data-pid="${esc(p.id)}" title="${rec.contacted ? "Quitar marca" : "Marcar contactado"}" onclick="toggleContacted(this.dataset.pid, event)">${rec.contacted ? "✓" : ""}</button>
         <div class="q-info">
-          <div class="q-name">${esc(p.nombre)}</div>
+          <div class="q-name">${esc(p.nombre)}${sentIcons(rec)}</div>
           <div class="q-sub">${esc(p.zona || "Tijuana")}</div>
         </div>
         ${badge}
@@ -1953,7 +1969,7 @@ function renderDetail() {
 
     <div class="detail-top">
       <div>
-        <h2 class="contact-name">${esc(p.nombre)}</h2>
+        <h2 class="contact-name">${esc(p.nombre)}${sentIcons(rec)}</h2>
         <div class="contact-meta">
           <span>${esc(p.zona || "Tijuana")}</span>
           ${p.whatsapp
@@ -2189,7 +2205,7 @@ function applyBulkContacted() {
       });
       changed++;
     } else if (!cb.checked && rec.contacted) {
-      updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "" });
+      updateRecord(id, { contacted: false, contactedDate: "", status: "pendiente", channel: "", contactedAt: "", waSent: false, mailSent: false });
       changed++;
     }
   });
