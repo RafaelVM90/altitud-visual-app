@@ -1433,6 +1433,7 @@ function disconnectDevice() {
   localStorage.removeItem(K_PROSPECTS_CACHE);
   localStorage.removeItem(K_STATE_CACHE);
   localStorage.removeItem(K_DIRTY);
+  localStorage.removeItem(K_MAILER);
   baseProspects = [];
   appState = { version: 1, updatedAt: "", records: {}, customProspects: [], settings: defaultSettings() };
   remoteStateSha = null;
@@ -1718,6 +1719,54 @@ function sendWhatsApp(id, withText) {
   window.open(url, "_blank", "noopener");
 }
 
+/* Envío directo desde la cuenta de Altitud Visual (Apps Script). La clave vive solo en este dispositivo. */
+const K_MAILER = "av_mailer";
+let mailSending = false;
+
+function readMailerSetup() {
+  const m = location.hash.match(/^#correo=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const c = JSON.parse(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(c.url) || !c.key) throw new Error("config");
+    if (!confirm("¿Conectar el envío de correos con Altitud Visual en este dispositivo?")) return;
+    localStorage.setItem(K_MAILER, JSON.stringify({ url: c.url, key: c.key }));
+    alert("Listo: los correos saldrán desde altitudvisual.mx@gmail.com");
+  } catch (e) {
+    alert("La liga de configuración no es válida");
+  }
+}
+readMailerSetup();
+window.addEventListener("hashchange", readMailerSetup);
+
+function getMailer() {
+  try { return JSON.parse(localStorage.getItem(K_MAILER) || "null"); } catch (e) { return null; }
+}
+
+async function sendViaMailer(mailer, p, mail) {
+  if (mailSending) return;
+  if (!confirm(`Enviar AHORA desde altitudvisual.mx@gmail.com\n\nPara: ${p.email}\nAsunto: ${mail.subject}`)) return;
+  mailSending = true;
+  toast("Enviando…");
+  try {
+    const res = await fetch(mailer.url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ key: mailer.key, to: p.email, subject: mail.subject, body: mail.body })
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "error");
+    updateRecord(p.id, { emailSentAt: new Date().toISOString() });
+    markContacted(p.id, "Correo");
+    toast("Correo enviado desde Altitud Visual");
+  } catch (e) {
+    alert(`No se confirmó el envío (${e.message}). Revisa Enviados de Altitud Visual antes de reintentar.`);
+  } finally {
+    mailSending = false;
+  }
+}
+
 function sendEmail(id) {
   const p = getProspects().find(x => x.id === id);
   if (!p || !p.email) return;
@@ -1727,18 +1776,17 @@ function sendEmail(id) {
     openSettingsModal("cfgDemoUrl");
     return;
   }
-  const cfg = getSettings();
-  const senderEmail = cfg.senderEmail || DEFAULT_SENDER_EMAIL;
+  const mailer = getMailer();
+  if (mailer) { sendViaMailer(mailer, p, mail); return; }
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  if (isMobile) {
+    alert("El correo desde este teléfono aún no está conectado a Altitud Visual. No se abre Gmail para que no salga desde otra cuenta.");
+    return;
+  }
   pendingConfirm = { id: p.id, channel: "Correo", nombre: p.nombre, hasEmail: true };
   renderConfirmBanner();
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-  if (!isMobile && senderEmail) {
-    const gmailUrl = `https://mail.google.com/mail/?authuser=${encodeURIComponent(senderEmail)}&view=cm&fs=1&to=${encodeURIComponent(p.email)}&su=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
-    window.open(gmailUrl, "_blank", "noopener");
-  } else {
-    toast(`Revisa que "De:" sea ${senderEmail}`);
-    window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
-  }
+  const gmailUrl = `https://mail.google.com/mail/?authuser=${encodeURIComponent(DEFAULT_SENDER_EMAIL)}&view=cm&fs=1&to=${encodeURIComponent(p.email)}&su=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+  window.open(gmailUrl, "_blank", "noopener");
 }
 
 function rotateWaVariant(id) {
